@@ -527,6 +527,17 @@
             margin-bottom: 12px;
         }
 
+        .document-box[role="button"],
+        .upload-drop[role="button"] {
+            cursor: pointer;
+        }
+
+        .document-box[role="button"]:focus-visible,
+        .upload-drop[role="button"]:focus-visible {
+            outline: 2px solid var(--blue2);
+            outline-offset: 2px;
+        }
+
         .document-box.available {
             background: #f1f7ff;
             border-color: #cfe0fc;
@@ -1007,11 +1018,7 @@
         $sertifikat,
     ])->filter()->count();
 
-    $tanggalSelesai = $pengajuan->tanggal_selesai;
-    $tanggalHariIni = now(config('app.timezone'))->toDateString();
-    $bolehUploadLaporan = $statusDiterima
-        && $tanggalSelesai
-        && $tanggalHariIni >= $tanggalSelesai->toDateString();
+    $bolehUploadLaporan = $statusDiterima;
 
     $formatUkuran = function ($ukuran) {
         if (!$ukuran) {
@@ -1253,7 +1260,8 @@
                     </p>
 
                     @if ($logbook && $logbook->file_path)
-                        <div class="document-box available">
+                        <div class="document-box available" id="logbookUploadArea"
+                             @if ($statusDiterima) role="button" tabindex="0" aria-controls="logbookFile" aria-label="Pilih file logbook" @else aria-disabled="true" @endif>
                             <div class="document-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1273,7 +1281,8 @@
                             </div>
                         </div>
                     @else
-                        <div class="document-box">
+                        <div class="document-box" id="logbookUploadArea"
+                             @if ($statusDiterima) role="button" tabindex="0" aria-controls="logbookFile" aria-label="Pilih file logbook" @else aria-disabled="true" @endif>
                             <div class="document-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1281,7 +1290,7 @@
                                     <path d="m7 10 5 5 5-5M12 15V3"></path>
                                 </svg>
                             </div>
-                            <div class="document-state">Belum Dapat Diunggah</div>
+                            <div class="document-state">Unggah Logbook</div>
                             <div class="document-hint">
                                 @if ($statusDiterima)
                                     Silakan unggah rekap logbook kegiatan magang Anda.
@@ -1391,7 +1400,8 @@
                         </div>
                     </div>
                 @else
-                    <div class="upload-drop">
+                    <div class="upload-drop" id="laporanUploadArea"
+                         @if ($bolehUploadLaporan) role="button" tabindex="0" aria-controls="laporanFile" aria-label="Pilih file laporan akhir" @else aria-disabled="true" @endif>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -1403,11 +1413,6 @@
                         <p>
                             @if (!$statusDiterima)
                                 Laporan akhir dapat diunggah setelah peserta dinyatakan diterima.
-                            @elseif (!$tanggalSelesai)
-                                Tanggal selesai magang belum tercatat. Hubungi Admin UPT TIKP.
-                            @elseif (!$bolehUploadLaporan)
-                                Laporan akhir dapat diunggah mulai
-                                {{ $tanggalSelesai->locale('id')->translatedFormat('d F Y') }}.
                             @else
                                 Pilih file PDF laporan akhir dari perangkat Anda.
                             @endif
@@ -1568,10 +1573,16 @@
                     </span>
 
                     @if ($sertifikat && $sertifikat->file_path)
-                        <a href="{{ route('peserta.surat-keterangan.lihat', 'sertifikat') }}"
-                           class="btn btn-primary">
-                            Unduh Sertifikat
-                        </a>
+                        <div class="upload-actions">
+                            <a href="{{ route('peserta.surat-keterangan.lihat', 'sertifikat') }}?preview=1"
+                               class="btn" target="_blank" rel="noopener noreferrer">
+                                Lihat Sertifikat
+                            </a>
+                            <a href="{{ route('peserta.surat-keterangan.lihat', 'sertifikat') }}"
+                               class="btn btn-primary">
+                                Unduh Sertifikat
+                            </a>
+                        </div>
                     @else
                         <button type="button" class="btn" disabled>
                             Unduh Sertifikat
@@ -1633,6 +1644,27 @@
         if (mq.addEventListener) { mq.addEventListener('change', onChange); }
         else if (mq.addListener) { mq.addListener(onChange); }
     })();
+
+    function hubungkanAreaUnggah(areaId, inputId) {
+        const area = document.getElementById(areaId);
+        const input = document.getElementById(inputId);
+
+        if (!area || !input || input.disabled) return;
+
+        area.addEventListener('click', function (event) {
+            if (event.target.closest('button, a, input, select, textarea')) return;
+            input.click();
+        });
+
+        area.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+            event.preventDefault();
+            input.click();
+        });
+    }
+
+    hubungkanAreaUnggah('logbookUploadArea', 'logbookFile');
+    hubungkanAreaUnggah('laporanUploadArea', 'laporanFile');
 
     function aturInputFile(inputId, nameId, submitId) {
         const input = document.getElementById(inputId);

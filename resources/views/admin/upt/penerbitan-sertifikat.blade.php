@@ -1470,7 +1470,7 @@
 
                                     <td>
                                         @if ($sertifikat)
-                                            <a href="{{ url('/admin-upt/penerbitan-sertifikat/'.$pengajuan->id_pengajuan.'/lihat') }}"
+                                            <a href="{{ route('admin-upt.sertifikat.lihat', $pengajuan->id_pengajuan) }}"
                                                class="action-link action-outline">
                                                 {!! $svg('eye') !!}
                                                 Lihat Sertifikat
@@ -1483,7 +1483,7 @@
                                                 {!! $svg('eye') !!}
                                                 Lihat Laporan
                                             </a>
-                                            <a href="{{ url('/admin-upt/penerbitan-sertifikat/'.$pengajuan->id_pengajuan.'/kelola') }}"
+                                            <a href="{{ route('admin-upt.sertifikat.kelola', $pengajuan->id_pengajuan) }}"
                                                class="action-link action-primary">
                                                 {!! $svg('edit') !!}
                                                 Terbitkan Sertifikat

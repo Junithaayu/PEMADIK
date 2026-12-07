@@ -123,20 +123,6 @@ class SuratKeteranganController extends Controller
             );
         }
 
-        if (! $pengajuan->tanggal_selesai) {
-            return back()->with(
-                'error',
-                'Tanggal selesai magang belum tercatat. Hubungi Admin UPT TIKP.'
-            );
-        }
-
-        if (now(config('app.timezone'))->toDateString() < $pengajuan->tanggal_selesai->toDateString()) {
-            return back()->with(
-                'error',
-                'Laporan akhir belum dapat diunggah karena masa magang belum selesai.'
-            );
-        }
-
         if ($pengajuan->laporanAkhir()->exists()) {
             return back()->with(
                 'error',
@@ -226,7 +212,7 @@ class SuratKeteranganController extends Controller
     /**
      * Melihat atau mengunduh dokumen milik peserta yang sedang login.
      */
-    public function lihat(string $jenis): StreamedResponse|RedirectResponse
+    public function lihat(Request $request, string $jenis): StreamedResponse|RedirectResponse
     {
         $peserta = auth('peserta')->user();
 
@@ -261,11 +247,19 @@ class SuratKeteranganController extends Controller
             abort_unless($disk->exists($dokumen->file_path), 404);
         }
 
-        return $disk->download(
-            $dokumen->file_path,
-            $dokumen->nama_berkas
-                ?: basename($dokumen->file_path)
-        );
+        $namaBerkas = $dokumen->nama_berkas
+            ?? basename($dokumen->file_path);
+
+        if ($jenis === 'sertifikat' && $request->boolean('preview')) {
+            return $disk->response(
+                $dokumen->file_path,
+                $namaBerkas,
+                ['Content-Type' => 'application/pdf'],
+                'inline'
+            );
+        }
+
+        return $disk->download($dokumen->file_path, $namaBerkas);
     }
 
     /**

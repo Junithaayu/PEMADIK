@@ -332,6 +332,34 @@ Route::middleware([
         [AdminUptSertifikatController::class, 'lihatLaporanAkhir']
     )->whereNumber('id')->name('sertifikat.laporan');
 
+    Route::get(
+        '/penerbitan-sertifikat/{id}/kelola',
+        [AdminUptSertifikatController::class, 'create']
+    )->whereNumber('id')->name('sertifikat.kelola');
+
+    Route::post(
+        '/penerbitan-sertifikat/{id}/kelola',
+        [AdminUptSertifikatController::class, 'store']
+    )->whereNumber('id')->name('sertifikat.terbitkan');
+
+    Route::post(
+        '/penerbitan-sertifikat/{id}/nilai',
+        [AdminUptSertifikatController::class, 'simpanPenilaian']
+    )->whereNumber('id')->name('sertifikat.nilai');
+
+    Route::get(
+        '/penerbitan-sertifikat/{id}/dokumen/{jenis}/{aksi}',
+        [AdminUptSertifikatController::class, 'dokumen']
+    )->whereNumber('id')
+        ->whereIn('jenis', ['logbook', 'laporan-akhir'])
+        ->whereIn('aksi', ['lihat', 'unduh'])
+        ->name('sertifikat.dokumen');
+
+    Route::get(
+        '/penerbitan-sertifikat/{id}/lihat',
+        [AdminUptSertifikatController::class, 'lihatSertifikat']
+    )->whereNumber('id')->name('sertifikat.lihat');
+
 
     // Riwayat
     Route::get('/riwayat', [AdminUptRiwayatController::class, 'index'])

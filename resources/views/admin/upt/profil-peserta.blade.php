@@ -1813,7 +1813,7 @@
     .period-date-value,
     .participant-document-name { font-size: 13px; }
 
-    .nav-bottom .nav-link {
+    .nav-bottom .nav-link { 
         width: 100%;
     }
     </style>

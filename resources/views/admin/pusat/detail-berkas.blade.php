@@ -798,6 +798,43 @@
             font-weight: 700;
         }
 
+        /* Heading catatan verifikasi */
+        .verification-note-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 7px;
+        }
+
+        .verification-note-heading label {
+            margin-bottom: 0;
+        }
+
+        .verification-note-heading span {
+            color: var(--blue2);
+            font-size: 9px;
+            font-weight: 600;
+            background: #eaf1ff;
+            padding: 5px 9px;
+            border-radius: 99px;
+        }
+
+        /* Catatan cepat yang sedang dipilih */
+        .quick-note-btn.active {
+            background: var(--blue2);
+            border-color: var(--blue2);
+            color: #fff;
+        }
+
+        /* Tombol tindakan yang tidak aktif */
+        .verification-actions button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
         .status-select {
             width: 100%;
             height: 36px;
@@ -1575,7 +1612,7 @@
                         </div>
 
                     </div>
-
+                    
                     {{-- STATUS VERIFIKASI --}}
                     <div class="card">
 
@@ -1599,35 +1636,67 @@
 
                                 <div class="field-group">
                                     <label for="status_keputusan">Pilih Status Akhir</label>
-                                    <select id="status_keputusan" name="status_keputusan" class="status-select">
-                                        <option value="lolos">Lolos Verifikasi (Diteruskan ke UPT TIKP)</option>
-                                        <option value="tolak">Ditolak (Dokumen Tidak Sesuai)</option>
+
+                                    <select
+                                        id="status_keputusan"
+                                        name="status_keputusan"
+                                        class="status-select"
+                                    >
+                                        <option value="lolos" selected>
+                                            ✓ Lolos Verifikasi (Diteruskan ke UPT TIKP)
+                                        </option>
+                                        <option value="tolak">
+                                            ✕ Tidak Lolos Verifikasi (Ditolak)
+                                        </option>
                                     </select>
                                 </div>
 
                                 <div class="field-group">
-                                    <label for="catatan_verifikasi">Catatan Verifikator Sekretariat</label>
+                                    <div class="verification-note-heading">
+                                        <label for="catatan_verifikasi">
+                                            Catatan Verifikator Sekretariat
+                                        </label>
+                                        <span id="verification-note-label">
+                                            Rekomendasi untuk UPT
+                                        </span>
+                                    </div>
+
                                     <textarea
                                         id="catatan_verifikasi"
                                         name="catatan_verifikasi"
                                         required
                                         minlength="5"
                                         maxlength="2000"
-                                        placeholder="Tuliskan hasil pemeriksaan atau alasan penolakan..."
-                                    >{{ old('catatan_verifikasi') }}</textarea>
+                                        placeholder="Tuliskan hasil pemeriksaan berkas..."
+                                    >{{ old('catatan_verifikasi', 'Berkas administrasi lengkap dan valid. Surat pengantar dan proposal sesuai ketentuan durasi magang di UPT TIKP. Direkomendasikan untuk tahap wawancara teknis di unit.') }}</textarea>
 
                                     <div class="quick-notes">
                                         <span class="quick-notes-label">Catatan cepat:</span>
+
                                         <div class="quick-notes-list">
-                                            @foreach ($catatanCepat as $chip)
-                                                <button
-                                                    type="button"
-                                                    class="quick-note-btn"
-                                                    data-quick-note="{{ $chip }}"
-                                                >
-                                                    {{ $chip }}
-                                                </button>
-                                            @endforeach
+                                            <button
+                                                type="button"
+                                                class="quick-note-btn"
+                                                data-quick-note="Berkas Lengkap & Valid"
+                                            >
+                                                Berkas Lengkap & Valid
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="quick-note-btn"
+                                                data-quick-note="Perlu Konfirmasi Jadwal"
+                                            >
+                                                Perlu Konfirmasi Jadwal
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="quick-note-btn"
+                                                data-quick-note="Format Surat Sesuai"
+                                            >
+                                                Format Surat Sesuai
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -1671,6 +1740,7 @@
                         @endif
 
                     </div>
+
 
                 </div>
 
@@ -1735,25 +1805,142 @@
         else if (mq.addListener) { mq.addListener(onChange); }
     })();
 
-    // Catatan cepat ke textarea
+    // Pengaturan status verifikasi dan catatan cepat
     (function () {
+        var form = document.getElementById('verification-form');
+        var statusSelect = document.getElementById('status_keputusan');
         var textarea = document.getElementById('catatan_verifikasi');
-        if (!textarea) return;
+        var noteLabel = document.getElementById('verification-note-label');
 
-        document.querySelectorAll('[data-quick-note]').forEach(function (chipBtn) {
-            chipBtn.addEventListener('click', function () {
-                var noteText = chipBtn.getAttribute('data-quick-note') || '';
-                if (!noteText) return;
+        if (!form || !statusSelect || !textarea) return;
 
-                var current = textarea.value.trim();
-                if (!current) {
-                    textarea.value = noteText;
-                } else if (current.indexOf(noteText) === -1) {
-                    textarea.value = current + '. ' + noteText;
+        var verifyButton = form.querySelector('.btn-verify');
+        var rejectButton = form.querySelector('.btn-reject');
+        var quickNotes = form.querySelectorAll('[data-quick-note]');
+
+        // Catatan otomatis berdasarkan status.
+        var defaultNotes = {
+            lolos: 'Berkas administrasi lengkap dan valid. Surat pengantar dan proposal sesuai ketentuan durasi magang di UPT TIKP. Direkomendasikan untuk tahap wawancara teknis di unit.',
+
+            tolak: 'Berkas pengajuan belum memenuhi persyaratan administrasi. Mohon melakukan perbaikan dan melengkapi dokumen sesuai ketentuan.'
+        };
+
+        // Catatan cepat berdasarkan status.
+        var quickNoteOptions = {
+            lolos: [
+                'Berkas Lengkap & Valid',
+                'Perlu Konfirmasi Jadwal',
+                'Format Surat Sesuai'
+            ],
+
+            tolak: [
+                'Dokumen Tidak Lengkap',
+                'Surat Pengantar Tidak Sah',
+                'Data Tidak Sesuai'
+            ]
+        };
+
+        var previousDefault = defaultNotes.lolos;
+
+        // Menghapus catatan cepat dari textarea.
+        function removeQuickNote(text, note) {
+            return text
+                .replace(note + '.', '')
+                .replace(note, '')
+                .replace(/\s{2,}/g, ' ')
+                .replace(/\s+([,.])/g, '$1')
+                .trim();
+        }
+
+        // Memperbarui tampilan sesuai status yang dipilih.
+        function updateVerificationStatus() {
+            var selectedStatus = statusSelect.value;
+
+            // Aktifkan tombol sesuai pilihan status.
+            if (verifyButton) {
+                verifyButton.disabled = selectedStatus !== 'lolos';
+            }
+
+            if (rejectButton) {
+                rejectButton.disabled = selectedStatus !== 'tolak';
+            }
+
+            // Ubah label rekomendasi.
+            if (noteLabel) {
+                noteLabel.textContent = selectedStatus === 'lolos'
+                    ? 'Rekomendasi untuk UPT'
+                    : 'Alasan Penolakan';
+            }
+
+            // Ubah isi dan data catatan cepat.
+            quickNotes.forEach(function (button, index) {
+                var newNote = quickNoteOptions[selectedStatus][index];
+
+                button.setAttribute('data-quick-note', newNote);
+                button.textContent = newNote;
+                button.classList.remove('active');
+            });
+        }
+
+        // Ketika status pilihan berubah.
+        statusSelect.addEventListener('change', function () {
+            var currentText = textarea.value.trim();
+
+            // Hapus catatan cepat yang sebelumnya dipilih.
+            quickNotes.forEach(function (button) {
+                if (button.classList.contains('active')) {
+                    currentText = removeQuickNote(
+                        currentText,
+                        button.getAttribute('data-quick-note')
+                    );
                 }
+            });
+
+            // Ganti catatan jika isinya masih berupa catatan otomatis.
+            if (currentText === previousDefault) {
+                textarea.value = defaultNotes[this.value];
+            } else {
+                // Pertahankan catatan yang sudah diedit manual.
+                textarea.value = currentText;
+            }
+
+            previousDefault = defaultNotes[this.value];
+
+            updateVerificationStatus();
+        });
+
+        // Klik catatan cepat untuk menambahkan atau membatalkannya.
+        quickNotes.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var note = button.getAttribute('data-quick-note');
+                if (!note) return;
+
+                if (button.classList.contains('active')) {
+                    textarea.value = removeQuickNote(
+                        textarea.value,
+                        note
+                    );
+
+                    button.classList.remove('active');
+                } else {
+                    var currentText = textarea.value.trim();
+
+                    if (currentText.indexOf(note) === -1) {
+                        textarea.value = currentText
+                            ? currentText + ' ' + note + '.'
+                            : note + '.';
+                    }
+
+                    button.classList.add('active');
+                }
+
                 textarea.focus();
             });
         });
+
+        // Atur tampilan awal.
+        updateVerificationStatus();
+
     })();
 
     // Modal konfirmasi UI pengganti confirm() bawaan browser

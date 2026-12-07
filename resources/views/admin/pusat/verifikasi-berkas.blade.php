@@ -1066,7 +1066,7 @@
                 <select name="status" class="filter-select">
                     <option value="semua" @selected($status === 'semua')>Semua Status</option>
                     <option value="Diajukan" @selected($status === 'Diajukan')>Menunggu Verifikasi</option>
-                    <option value="lolos" @selected($status === 'lolos')>Lolos Verifikasi</option>
+                    <option value="lolos" @selected($status === 'lolos')>Diterima</option>
                     <option value="Ditolak" @selected($status === 'Ditolak')>Ditolak</option>
                 </select>
 
@@ -1140,7 +1140,7 @@
 
                                     $statusLabel = match ($pengajuan->status_pengajuan) {
                                         'Diajukan' => 'Menunggu Verifikasi',
-                                        'Terverifikasi' => 'Lolos Verifikasi',
+                                        'Terverifikasi' => 'Dterima',
                                         'Ditolak' => 'Ditolak',
                                         default => $pengajuan->status_pengajuan,
                                     };

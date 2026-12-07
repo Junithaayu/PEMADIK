@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\PesertaMagang;
-use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +28,7 @@ class SuratKeteranganUploadLimitTest extends TestCase
             $table->increments('id_pengajuan');
             $table->unsignedInteger('id_peserta');
             $table->string('status_pengajuan');
-            $table->date('tanggal_selesai');
+            $table->date('tanggal_selesai')->nullable();
         });
 
         foreach (['logbook', 'laporan_akhir'] as $tableName) {
@@ -104,7 +103,7 @@ class SuratKeteranganUploadLimitTest extends TestCase
         Storage::disk('private')->assertExists($document->file_path);
     }
 
-    public function test_report_upload_remains_blocked_until_internship_ends(): void
+    public function test_report_upload_is_available_before_internship_ends(): void
     {
         DB::table('pengajuan')
             ->where('id_pengajuan', $this->applicationId)
@@ -112,20 +111,21 @@ class SuratKeteranganUploadLimitTest extends TestCase
                 'tanggal_selesai' => now()->addDay()->toDateString(),
             ]);
 
+        $response = $this->get(route('peserta.surat-keterangan'))
+            ->assertOk();
+
+        $this->assertStringNotContainsString(
+            'id="pilihLaporan" disabled',
+            $response->getContent()
+        );
+        $response->assertSee('id="submitLaporan" disabled', false)
+            ->assertSee('Pilih file PDF laporan akhir dari perangkat Anda.');
+
         $this->upload('peserta.surat-keterangan.laporan', 1)
             ->assertSessionHas(
-                'error',
-                'Laporan akhir belum dapat diunggah karena masa magang belum selesai.'
+                'success',
+                'Laporan akhir berhasil dikirim ke Admin UPT TIKP.'
             );
-
-        $this->get(route('peserta.surat-keterangan'))
-            ->assertOk()
-            ->assertSee('id="submitLaporan" disabled', false)
-            ->assertSee('id="pilihLaporan" disabled', false)
-            ->assertSee('Pilih Laporan');
-
-        $this->assertDatabaseCount('laporan_akhir', 0);
-        $this->assertSame([], Storage::disk('private')->allFiles());
     }
 
     public function test_report_upload_controls_remain_disabled_until_application_is_accepted(): void
@@ -150,32 +150,25 @@ class SuratKeteranganUploadLimitTest extends TestCase
         $this->assertSame([], Storage::disk('private')->allFiles());
     }
 
-    public function test_report_upload_is_enabled_at_the_wib_end_date_boundary(): void
+    public function test_report_upload_does_not_require_an_internship_end_date(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-04 17:30:00', 'UTC'));
+        DB::table('pengajuan')
+            ->where('id_pengajuan', $this->applicationId)
+            ->update(['tanggal_selesai' => null]);
 
-        try {
-            DB::table('pengajuan')
-                ->where('id_pengajuan', $this->applicationId)
-                ->update(['tanggal_selesai' => '2026-12-05']);
+        $response = $this->get(route('peserta.surat-keterangan'))
+            ->assertOk();
 
-            $response = $this->get(route('peserta.surat-keterangan'))
-                ->assertOk();
+        $this->assertStringNotContainsString(
+            'id="pilihLaporan" disabled',
+            $response->getContent()
+        );
 
-            $this->assertStringNotContainsString(
-                'id="pilihLaporan" disabled',
-                $response->getContent()
+        $this->upload('peserta.surat-keterangan.laporan', 1)
+            ->assertSessionHas(
+                'success',
+                'Laporan akhir berhasil dikirim ke Admin UPT TIKP.'
             );
-            $response->assertSee('id="submitLaporan" disabled', false);
-
-            $this->upload('peserta.surat-keterangan.laporan', 1)
-                ->assertSessionHas(
-                    'success',
-                    'Laporan akhir berhasil dikirim ke Admin UPT TIKP.'
-                );
-        } finally {
-            Carbon::setTestNow();
-        }
     }
 
     public function test_report_send_button_is_visible_disabled_without_file_and_resubmission_is_blocked(): void
@@ -212,6 +205,66 @@ class SuratKeteranganUploadLimitTest extends TestCase
         $this->assertDatabaseCount('laporan_akhir', 1);
         $this->assertSame($storedFiles, Storage::disk('private')->allFiles());
         Storage::disk('private')->assertExists($report->file_path);
+    }
+
+    public function test_upload_areas_are_keyboard_accessible_and_existing_buttons_remain_available(): void
+    {
+        $response = $this->get(route('peserta.surat-keterangan'))->assertOk();
+
+        $response
+            ->assertSee('id="logbookUploadArea"', false)
+            ->assertSee('aria-controls="logbookFile"', false)
+            ->assertSee('Unggah Logbook')
+            ->assertSee('id="laporanUploadArea"', false)
+            ->assertSee('aria-controls="laporanFile"', false)
+            ->assertSee('Silakan Unggah Laporan Akhir')
+            ->assertSee('Pilih / Ganti Logbook')
+            ->assertSee('Pilih Laporan')
+            ->assertSee('id="logbookFile"', false)
+            ->assertSee('id="laporanFile"', false);
+
+        $this->assertLogbookAreaTargetsInput($response, 'Unggah Logbook');
+    }
+
+    public function test_uploaded_logbook_area_remains_clickable_for_replacement(): void
+    {
+        DB::table('logbook')->insert([
+            'id_pengajuan' => $this->applicationId,
+            'nama_berkas' => 'logbook-lama.pdf',
+            'file_path' => 'logbook/1/logbook-lama.pdf',
+            'ukuran_berkas' => 100,
+            'tanggal_unggah' => now(),
+        ]);
+        Storage::disk('private')->put('logbook/1/logbook-lama.pdf', "%PDF-1.4\n");
+
+        $response = $this->get(route('peserta.surat-keterangan'))->assertOk();
+
+        $response
+            ->assertSee('id="logbookUploadArea"', false)
+            ->assertSee('aria-controls="logbookFile"', false)
+            ->assertSee('Logbook Sudah Diunggah')
+            ->assertSee('Pilih / Ganti Logbook')
+            ->assertSee('id="logbookFile"', false);
+
+        $this->assertLogbookAreaTargetsInput($response, 'Logbook Sudah Diunggah');
+    }
+
+    private function assertLogbookAreaTargetsInput(TestResponse $response, string $state): void
+    {
+        $html = $response->getContent();
+        $statePosition = strpos($html, '<div class="document-state">'.$state.'</div>');
+        $this->assertNotFalse($statePosition);
+
+        $areaPosition = strrpos(substr($html, 0, $statePosition), '<div class="document-box');
+        $this->assertNotFalse($areaPosition);
+
+        $tagEnd = strpos($html, '>', $areaPosition);
+        $this->assertNotFalse($tagEnd);
+        $openingTag = substr($html, $areaPosition, $tagEnd - $areaPosition + 1);
+
+        $this->assertStringContainsString('id="logbookUploadArea"', $openingTag);
+        $this->assertStringContainsString('aria-controls="logbookFile"', $openingTag);
+        $this->assertStringContainsString('role="button"', $openingTag);
     }
 
     public static function uploadEndpoints(): array
