@@ -2,7 +2,6 @@
     $peserta = auth('peserta')->user();
     $namaPeserta = $peserta?->nama ?? 'Peserta';
     $fotoUrl = $peserta?->foto_profil_url;
-    $adaPengajuan = $peserta?->pengajuan()->exists() ?? false;
     $icons = [
         'home' => '<path d="m3 10 9-7 9 7"></path><path d="M5 9v12h14V9"></path><path d="M9 21v-7h6v7"></path>',
         'doc' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path>',
@@ -531,11 +530,7 @@
 
         <nav class="nav" aria-label="Menu utama">
             <a href="{{ route('peserta.dashboard') }}" class="nav-link">{!! $svg('home') !!} Beranda</a>
-            @if ($adaPengajuan)
-                <a href="{{ route('peserta.dokumen.index') }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
-            @else
-                <span class="nav-link is-disabled" aria-disabled="true" title="Pilih tujuan magang terlebih dahulu">{!! $svg('doc') !!} Dokumen Magang</span>
-            @endif
+            <a href="{{ route('peserta.dokumen.index') }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
             <a href="{{ route('peserta.surat-keterangan') }}" class="nav-link">{!! $svg('badge') !!} Surat Keterangan</a>
             <a href="{{ route('peserta.profil') }}" class="nav-link">{!! $svg('user') !!} Profil</a>
         </nav>

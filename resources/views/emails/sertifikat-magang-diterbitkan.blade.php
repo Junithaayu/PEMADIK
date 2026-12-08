@@ -14,9 +14,8 @@
     </ul>
 
     <p>
-        Masuk ke portal peserta melalui
-        <a href="{{ $urlSertifikat }}">halaman Surat Keterangan</a>
-        untuk melihat atau mengunduh sertifikat.
+        Untuk membuka dokumen Surat Penerimaan, gunakan tautan berikut:
+        <a href="{{ $urlSuratPenerimaan }}">Buka Surat Penerimaan (PDF)</a>
     </p>
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,11 +10,23 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pengajuan extends Model
 {
+    public const STATUS_DRAFT = 'Draft';
+
     protected $table = 'pengajuan';
 
     protected $primaryKey = 'id_pengajuan';
 
     public $timestamps = false;
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('submitted', function (Builder $query) {
+            $query->where(function (Builder $query) {
+                $query->where('status_pengajuan', '!=', self::STATUS_DRAFT)
+                    ->orWhereNull('status_pengajuan');
+            });
+        });
+    }
 
     protected $fillable = [
         'id_peserta',

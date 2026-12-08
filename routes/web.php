@@ -163,6 +163,9 @@ Route::middleware('auth:peserta')->group(function () {
     Route::post('/dokumen-magang', [DokumenController::class, 'store'])
         ->name('peserta.dokumen.store');
 
+    Route::post('/dokumen-magang/draft', [DokumenController::class, 'simpanDraft'])
+        ->name('peserta.dokumen.draft');
+
     Route::get('/dokumen-magang/{id}/lihat', [DokumenController::class, 'lihat'])
         ->name('peserta.dokumen.lihat');
 
@@ -318,6 +321,11 @@ Route::middleware([
 
     Route::post('/surat-penerimaan/{id}/kelola', [AdminUptSuratPenerimaanController::class, 'store'])
         ->name('surat-penerimaan.store');
+
+    Route::post(
+        '/surat-penerimaan/{id}/kirim-ulang-notifikasi',
+        [AdminUptSuratPenerimaanController::class, 'kirimUlangNotifikasi']
+    )->name('surat-penerimaan.kirim-ulang-notifikasi');
 
     Route::post('/surat-penerimaan/{id}/tolak', [AdminUptSuratPenerimaanController::class, 'tolak'])
         ->name('surat-penerimaan.tolak');

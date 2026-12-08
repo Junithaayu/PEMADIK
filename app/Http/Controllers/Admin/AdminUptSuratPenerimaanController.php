@@ -7,12 +7,14 @@ use App\Mail\SuratPenerimaanDiterbitkan;
 use App\Models\HasilSeleksi;
 use App\Models\Pengajuan;
 use App\Models\SuratPenerimaan;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class AdminUptSuratPenerimaanController extends Controller
 {
@@ -34,7 +36,7 @@ class AdminUptSuratPenerimaanController extends Controller
                 $q->whereHas('jadwalWawancara', function ($jadwal) {
                     $jadwal->where('status_pelaksanaan', '!=', 'Dibatalkan');
                 })
-                ->orWhereHas('hasilSeleksi');
+                    ->orWhereHas('hasilSeleksi');
             });
 
         // Filter pencarian peserta.
@@ -137,9 +139,9 @@ class AdminUptSuratPenerimaanController extends Controller
                 })
 
                 // Peserta yang sudah diterima dan perlu mengelola surat.
-                ->orWhereHas('hasilSeleksi', function ($hasil) {
-                    $hasil->where('status', 'Diterima');
-                });
+                    ->orWhereHas('hasilSeleksi', function ($hasil) {
+                        $hasil->where('status', 'Diterima');
+                    });
             })
             ->findOrFail($id);
 
@@ -194,7 +196,7 @@ class AdminUptSuratPenerimaanController extends Controller
             ->orderByDesc('id_jadwal')
             ->first();
 
-        if (!$jadwal) {
+        if (! $jadwal) {
             return back()->withErrors([
                 'file_surat' => 'Jadwal wawancara aktif tidak ditemukan.',
             ]);
@@ -219,7 +221,7 @@ class AdminUptSuratPenerimaanController extends Controller
         );
         $namaBerkas = basename($request->file('file_surat')->getClientOriginalName());
         if (strtolower(pathinfo($namaBerkas, PATHINFO_EXTENSION)) !== 'pdf') {
-            $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME) . '.pdf';
+            $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME).'.pdf';
         }
 
         try {
@@ -261,43 +263,60 @@ class AdminUptSuratPenerimaanController extends Controller
                     'tanggal_unggah' => now(),
                 ]);
             });
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Storage::disk('public')->delete($filePath);
             throw $e;
         }
 
-        $statusEmail = 'Surat Penerimaan berhasil diterbitkan dan email notifikasi berhasil dikirim ke peserta.';
+        $surat = $pengajuan->suratPenerimaan()->firstOrFail();
 
         try {
-            $peserta = $pengajuan->peserta;
-
-            if (!$peserta || blank($peserta->email)) {
-                throw new \RuntimeException('Alamat email peserta tidak tersedia.');
-            }
-
-            Mail::mailer('smtp')
-                ->to($peserta->email)
-                ->send(new SuratPenerimaanDiterbitkan(
-                    namaPeserta: $peserta->nama,
-                    nomorSurat: $validated['nomor_surat'],
-                    tanggalTerbit: Carbon::parse($validated['tanggal_terbit'])->format('d-m-Y'),
-                    urlSurat: route('peserta.surat-penerimaan.file', $pengajuan->id_pengajuan)
-                ));
-        } catch (\Throwable $e) {
-            Log::error('Surat Penerimaan berhasil diterbitkan, tetapi email notifikasi gagal dikirim.', [
-                'id_pengajuan' => $pengajuan->id_pengajuan,
-                'exception' => $e,
-            ]);
+            $this->kirimEmailNotifikasi($pengajuan, $surat);
+        } catch (Throwable $exception) {
+            $this->catatKegagalanEmail($pengajuan->id_pengajuan, $exception);
 
             return redirect()
                 ->route('admin-upt.surat-penerimaan')
-                ->with('success', 'Surat Penerimaan berhasil diterbitkan dan peserta ditetapkan Diterima.')
-                ->with('warning', 'Surat berhasil diterbitkan, tetapi email notifikasi gagal dikirim. Periksa konfigurasi SMTP dan log aplikasi.');
+                ->with('warning', 'Surat Penerimaan berhasil diterbitkan dan status peserta tetap Diterima, tetapi email notifikasi gagal dikirim. Periksa konfigurasi SMTP atau alamat email peserta; surat tidak perlu diterbitkan ulang.');
         }
 
         return redirect()
             ->route('admin-upt.surat-penerimaan')
-            ->with('success', $statusEmail);
+            ->with('success', 'Surat Penerimaan berhasil diterbitkan dan email notifikasi berhasil dikirim ke peserta.');
+    }
+
+    /**
+     * Mengirim ulang notifikasi untuk Surat Penerimaan yang sudah tersimpan.
+     */
+    public function kirimUlangNotifikasi(int $id): RedirectResponse
+    {
+        $pengajuan = Pengajuan::query()
+            ->where('id_pengajuan', $id)
+            ->where('tujuan_magang', 'UPT TIKP')
+            ->whereHas('hasilSeleksi', function ($query) {
+                $query->where('status', 'Diterima')
+                    ->where('keputusan_pimpinan', 'Disetujui / ACC');
+            })
+            ->whereHas('suratPenerimaan')
+            ->with(['peserta', 'suratPenerimaan'])
+            ->firstOrFail();
+
+        try {
+            $this->kirimEmailNotifikasi(
+                $pengajuan,
+                $pengajuan->suratPenerimaan
+            );
+        } catch (Throwable $exception) {
+            $this->catatKegagalanEmail($pengajuan->id_pengajuan, $exception);
+
+            return redirect()
+                ->route('admin-upt.surat-penerimaan.create', $id)
+                ->with('warning', 'Pengiriman ulang email gagal. Surat tetap diterbitkan dan status peserta tetap Diterima. Periksa konfigurasi SMTP atau alamat email peserta, lalu coba lagi.');
+        }
+
+        return redirect()
+            ->route('admin-upt.surat-penerimaan.create', $id)
+            ->with('success', 'Email notifikasi Surat Penerimaan berhasil dikirim ulang ke peserta.');
     }
 
     /**
@@ -317,7 +336,7 @@ class AdminUptSuratPenerimaanController extends Controller
             ->orderByDesc('id_jadwal')
             ->first();
 
-        if (!$jadwal) {
+        if (! $jadwal) {
             return back()->withErrors([
                 'status' => 'Jadwal wawancara aktif tidak ditemukan.',
             ]);
@@ -363,5 +382,58 @@ class AdminUptSuratPenerimaanController extends Controller
         return redirect()
             ->route('admin-upt.surat-penerimaan')
             ->with('success', 'Peserta berhasil ditetapkan tidak diterima.');
+    }
+
+    private function kirimEmailNotifikasi(
+        Pengajuan $pengajuan,
+        SuratPenerimaan $surat
+    ): void {
+        $peserta = $pengajuan->peserta;
+
+        if (! $peserta || ! filter_var($peserta->email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Alamat email peserta tidak tersedia atau tidak valid.');
+        }
+
+        if (! $surat->tanggal_terbit) {
+            throw new RuntimeException('Tanggal Surat Penerimaan tidak tersedia.');
+        }
+
+        if (blank($surat->file_path) || ! Storage::disk('public')->exists($surat->file_path)) {
+            throw new RuntimeException('File Surat Penerimaan tidak tersedia di penyimpanan.');
+        }
+
+        Mail::mailer('smtp')
+            ->to($peserta->email)
+            ->send(new SuratPenerimaanDiterbitkan(
+                namaPeserta: $peserta->nama,
+                nomorSurat: $surat->nomor_surat,
+                tanggalTerbit: $surat->tanggal_terbit->format('d-m-Y'),
+                urlSurat: route('peserta.surat-penerimaan.file', $pengajuan->id_pengajuan)
+            ));
+    }
+
+    private function catatKegagalanEmail(int $idPengajuan, Throwable $exception): void
+    {
+        $pesanAman = preg_replace(
+            '/([a-z][a-z0-9+.-]*:\/\/)[^@\s]+@/i',
+            '$1[REDACTED]@',
+            $exception->getMessage()
+        ) ?? 'Email transport error';
+        $pesanAman = preg_replace(
+            '/\b(username|user|password|passwd|secret|token)\b(\s*[:=]\s*)[^\s,;]+/i',
+            '$1$2[REDACTED]',
+            $pesanAman
+        ) ?? 'Email transport error';
+        $pesanAman = preg_replace(
+            '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i',
+            '[REDACTED_EMAIL]',
+            $pesanAman
+        ) ?? 'Email transport error';
+
+        Log::error('Email notifikasi Surat Penerimaan gagal dikirim.', [
+            'id_pengajuan' => $idPengajuan,
+            'exception_class' => $exception::class,
+            'error' => $pesanAman,
+        ]);
     }
 }

@@ -26,13 +26,35 @@ class AdminUptRiwayatController extends Controller
             'hasilSeleksi',
             'suratPenerimaan',
         ])
+            ->leftJoin(
+                'hasil_seleksi as riwayat_hasil',
+                'riwayat_hasil.id_pengajuan',
+                '=',
+                'pengajuan.id_pengajuan'
+            )
+            ->leftJoin(
+                'surat_penerimaan as riwayat_surat',
+                'riwayat_surat.id_pengajuan',
+                '=',
+                'pengajuan.id_pengajuan'
+            )
+            ->select('pengajuan.*')
             ->where('tujuan_magang', 'UPT TIKP')
             ->whereHas('hasilSeleksi', function ($q) {
                 $q->whereIn('keputusan_pimpinan', [
                     'Disetujui / ACC',
                     'Ditolak',
                 ]);
-            });
+            })
+            ->orderByRaw(
+                'CASE
+                    WHEN riwayat_hasil.keputusan_pimpinan = ?
+                        THEN riwayat_surat.tanggal_terbit
+                    ELSE riwayat_hasil.tanggal_penetapan
+                END DESC',
+                ['Disetujui / ACC']
+            )
+            ->orderByDesc('pengajuan.id_pengajuan');
 
         // Filter periode
         if ($request->filled('periode')) {
@@ -123,10 +145,7 @@ class AdminUptRiwayatController extends Controller
             })->values();
         }
 
-        // Urutkan berdasarkan tanggal terbaru.
-        return $arsip->sortByDesc(function ($item) {
-            return $item['tanggal_terbit']?->timestamp ?? 0;
-        })->values();
+        return $arsip->values();
     }
 
     /**
@@ -191,7 +210,7 @@ class AdminUptRiwayatController extends Controller
      */
     public function profil(int $id)
     {
-        $pengajuan = $this->queryPengajuanArsip($id)
+        $pengajuan = $this->queryPengajuanProfilDiizinkan($id)
             ->with([
                 'peserta',
                 'periode',
@@ -204,10 +223,12 @@ class AdminUptRiwayatController extends Controller
             ->firstOrFail();
 
         $admin = auth('petugas')->user();
+        $kembaliKeSeleksi = request()->query('from') === 'wawancara';
 
         return view('admin.upt.profil-peserta', compact(
             'admin',
-            'pengajuan'
+            'pengajuan',
+            'kembaliKeSeleksi'
         ));
     }
 
@@ -216,7 +237,7 @@ class AdminUptRiwayatController extends Controller
      */
     public function lihatDokumen(int $id, string $jenis, int $dokumen)
     {
-        $pengajuan = $this->queryPengajuanArsip($id)->firstOrFail();
+        $pengajuan = $this->queryPengajuanProfilDiizinkan($id)->firstOrFail();
 
         [$berkas, $diskNames] = match ($jenis) {
             'dokumen' => [
@@ -248,28 +269,34 @@ class AdminUptRiwayatController extends Controller
     }
 
     /**
-     * Membatasi profil dan dokumen ke pengajuan yang muncul di arsip UPT.
+     * Membatasi profil dan dokumen ke arsip atau kandidat seleksi UPT.
      */
-    private function queryPengajuanArsip(int $id)
+    private function queryPengajuanProfilDiizinkan(int $id)
     {
         return Pengajuan::query()
             ->where('id_pengajuan', $id)
             ->where('tujuan_magang', 'UPT TIKP')
-            ->whereHas('hasilSeleksi', function ($query) {
-                $query->whereIn('keputusan_pimpinan', [
-                    'Disetujui / ACC',
-                    'Ditolak',
-                ]);
-            })
             ->where(function ($query) {
-                $query->where(function ($diterima) {
-                    $diterima
-                        ->whereHas('hasilSeleksi', function ($hasil) {
-                            $hasil->where('keputusan_pimpinan', 'Disetujui / ACC');
-                        })
-                        ->whereHas('suratPenerimaan');
-                })->orWhereHas('hasilSeleksi', function ($hasil) {
-                    $hasil->where('keputusan_pimpinan', 'Ditolak');
+                $query->whereIn('status_pengajuan', [
+                    'Terverifikasi',
+                    'Wawancara',
+                ])->orWhere(function ($arsip) {
+                    $arsip->whereHas('hasilSeleksi', function ($hasil) {
+                        $hasil->whereIn('keputusan_pimpinan', [
+                            'Disetujui / ACC',
+                            'Ditolak',
+                        ]);
+                    })->where(function ($hasil) {
+                        $hasil->where(function ($diterima) {
+                            $diterima
+                                ->whereHas('hasilSeleksi', function ($seleksi) {
+                                    $seleksi->where('keputusan_pimpinan', 'Disetujui / ACC');
+                                })
+                                ->whereHas('suratPenerimaan');
+                        })->orWhereHas('hasilSeleksi', function ($seleksi) {
+                            $seleksi->where('keputusan_pimpinan', 'Ditolak');
+                        });
+                    });
                 });
             });
     }

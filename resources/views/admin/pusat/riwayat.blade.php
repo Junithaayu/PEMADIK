@@ -1299,6 +1299,43 @@
                                         ? 'Ditolak oleh Admin Pusat'
                                         : 'Diteruskan ke UPT TIKP';
 
+                                    $catatanVerifikasi = trim((string) $pengajuan->catatan_verifikasi);
+                                    $keterangan = $catatanVerifikasi ?: '-';
+
+                                    if ($catatanVerifikasi !== '') {
+                                        $catatanLower = mb_strtolower($catatanVerifikasi);
+
+                                        if ($ditolakAdminPusat) {
+                                            $alasanPenolakan = [];
+
+                                            foreach ([
+                                                'dokumen tidak lengkap' => 'Dokumen Tidak Lengkap',
+                                                'dokumen belum lengkap' => 'Dokumen Tidak Lengkap',
+                                                'data tidak sesuai' => 'Data Tidak Sesuai',
+                                                'surat pengantar tidak sah' => 'Surat Pengantar Tidak Sah',
+                                            ] as $frasa => $ringkasan) {
+                                                if (str_contains($catatanLower, $frasa)) {
+                                                    $alasanPenolakan[] = $ringkasan;
+                                                }
+                                            }
+
+                                            if ($alasanPenolakan !== []) {
+                                                $keterangan = implode('. ', array_unique($alasanPenolakan)).'.';
+                                            } elseif (str_contains($catatanLower, 'belum memenuhi persyaratan administrasi')) {
+                                                $keterangan = 'Persyaratan Administrasi Belum Terpenuhi.';
+                                            } else {
+                                                $keterangan = \Illuminate\Support\Str::limit($catatanVerifikasi, 90);
+                                            }
+                                        } elseif (
+                                            str_contains($catatanLower, 'berkas administrasi lengkap dan valid')
+                                            || str_contains($catatanLower, 'berkas lengkap & valid')
+                                        ) {
+                                            $keterangan = 'Berkas Lengkap & Valid';
+                                        } else {
+                                            $keterangan = \Illuminate\Support\Str::limit($catatanVerifikasi, 90);
+                                        }
+                                    }
+
                                     $statusSaatIni = match ($pengajuan->status_pengajuan) {
                                         'Diajukan' => 'Menunggu proses',
                                         'Terverifikasi' => 'Terverifikasi',
@@ -1358,8 +1395,15 @@
                                     </td>
 
                                     <td>
-                                        <div class="cell-sub" style="margin-top:0;">
-                                            {{ $pengajuan->catatan_verifikasi ?: '-' }}
+                                        <div
+                                            class="cell-sub"
+                                            style="margin-top:0;"
+                                            @if ($keterangan !== $catatanVerifikasi && $catatanVerifikasi !== '')
+                                                title="{{ $catatanVerifikasi }}"
+                                                aria-label="Keterangan lengkap: {{ $catatanVerifikasi }}"
+                                            @endif
+                                        >
+                                            {{ $keterangan }}
                                         </div>
                                     </td>
 

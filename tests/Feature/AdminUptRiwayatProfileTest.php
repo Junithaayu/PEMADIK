@@ -333,6 +333,81 @@ class AdminUptRiwayatProfileTest extends TestCase
         $profileResponse->assertSee(route('admin-upt.surat-penerimaan.file', 61, false), false);
     }
 
+    public function test_history_orders_by_publication_date_before_pagination_and_keeps_order_with_filters(): void
+    {
+        $this->authenticateAdminUpt();
+        $this->seedAcceptedApplication();
+
+        DB::table('surat_penerimaan')->insert([
+            'id_surat' => 61,
+            'id_pengajuan' => 41,
+            'tanggal_terbit' => '2026-12-05',
+        ]);
+
+        $records = [
+            [42, 'Ditolak', '2026-12-07', 'SMK'],
+            [43, 'Disetujui / ACC', '2026-12-07', 'SMK'],
+            [44, 'Ditolak', '2026-12-03', 'MAHASISWA'],
+            [45, 'Disetujui / ACC', '2026-12-02', 'SMK'],
+            [46, 'Ditolak', '2026-12-01', 'SMK'],
+            [47, 'Disetujui / ACC', '2026-11-30', 'SMK'],
+            [48, 'Ditolak', '2026-11-29', 'MAHASISWA'],
+        ];
+
+        foreach ($records as [$id, $decision, $date, $jenjang]) {
+            $idPeserta = 100 + $id;
+
+            DB::table('peserta_magang')->insert([
+                'id_peserta' => $idPeserta,
+                'nama' => "Peserta {$id}",
+                'jenjang_pendidikan' => $jenjang,
+            ]);
+            DB::table('pengajuan')->insert([
+                'id_pengajuan' => $id,
+                'id_peserta' => $idPeserta,
+                'id_periode' => 4,
+                'tujuan_magang' => 'UPT TIKP',
+                'status_pengajuan' => $decision === 'Ditolak' ? 'Ditolak' : 'Diterima',
+            ]);
+            DB::table('hasil_seleksi')->insert([
+                'id_hasil' => $id,
+                'id_pengajuan' => $id,
+                'keputusan_pimpinan' => $decision,
+                'tanggal_penetapan' => $date,
+            ]);
+
+            if ($decision === 'Disetujui / ACC') {
+                DB::table('surat_penerimaan')->insert([
+                    'id_surat' => 100 + $id,
+                    'id_pengajuan' => $id,
+                    'tanggal_terbit' => $date,
+                ]);
+            }
+        }
+
+        $firstPage = $this->get(route('admin-upt.riwayat'))
+            ->assertOk()
+            ->viewData('daftarArsip');
+        $this->assertSame(
+            [43, 42, 41, 44, 45, 46, 47],
+            array_column($firstPage->items(), 'id_pengajuan')
+        );
+
+        $secondPage = $this->get(route('admin-upt.riwayat', ['page' => 2]))
+            ->assertOk()
+            ->viewData('daftarArsip');
+        $this->assertSame([48], array_column($secondPage->items(), 'id_pengajuan'));
+
+        $filteredPage = $this->get(route('admin-upt.riwayat', [
+            'jenis_dokumen' => 'Surat Penerimaan Magang',
+            'jenjang' => 'SMK',
+        ]))->assertOk()->viewData('daftarArsip');
+        $this->assertSame(
+            [43, 45, 47],
+            array_column($filteredPage->items(), 'id_pengajuan')
+        );
+    }
+
     public function test_profile_and_document_routes_cannot_access_other_or_non_archive_applications(): void
     {
         $this->authenticateAdminUpt();
@@ -364,6 +439,56 @@ class AdminUptRiwayatProfileTest extends TestCase
             'id' => 41,
             'jenis' => 'dokumen',
             'dokumen' => 52,
+        ]))->assertNotFound();
+    }
+
+    public function test_upt_profile_and_private_document_routes_also_open_interview_candidates(): void
+    {
+        $this->authenticateAdminUpt();
+        $this->seedInterviewApplication();
+
+        Storage::fake('private');
+        $filePath = 'dokumen-magang/43/cv.pdf';
+        Storage::disk('private')->put($filePath, "%PDF-1.4\n% CV peserta wawancara\n");
+        DB::table('dokumen')->insert([
+            'id_dokumen' => 91,
+            'id_pengajuan' => 43,
+            'jenis_dokumen' => 'CV',
+            'file_path' => $filePath,
+            'nama_berkas' => 'CV Peserta WWC.pdf',
+            'tanggal_unggah' => '2026-12-01 10:00:00',
+        ]);
+
+        $profileResponse = $this->get(route('admin-upt.riwayat.profil', [
+            'id' => 43,
+            'from' => 'wawancara',
+        ]));
+        $profileResponse->assertOk()
+            ->assertSee('Peserta Wawancara')
+            ->assertSee('Tahap Wawancara')
+            ->assertSee('Kembali ke Seleksi Wawancara')
+            ->assertSee('CV Peserta WWC.pdf');
+
+        $documentUrl = route('admin-upt.riwayat.dokumen', [
+            'id' => 43,
+            'jenis' => 'dokumen',
+            'dokumen' => 91,
+        ]);
+        $profileResponse->assertSee(route('admin-upt.riwayat.dokumen', [
+            'id' => 43,
+            'jenis' => 'dokumen',
+            'dokumen' => 91,
+        ], false), false);
+
+        $this->get($documentUrl)
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertStreamedContent("%PDF-1.4\n% CV peserta wawancara\n");
+
+        $this->get(route('admin-upt.riwayat.dokumen', [
+            'id' => 43,
+            'jenis' => 'dokumen',
+            'dokumen' => 51,
         ]))->assertNotFound();
     }
 
@@ -562,6 +687,38 @@ class AdminUptRiwayatProfileTest extends TestCase
             'keputusan_pimpinan' => 'Disetujui / ACC',
             'status' => 'Diterima',
             'tanggal_penetapan' => '2026-01-04',
+        ]);
+    }
+
+    private function seedInterviewApplication(): void
+    {
+        DB::table('peserta_magang')->insert([
+            'id_peserta' => 14,
+            'nama' => 'Peserta Wawancara',
+            'nik' => '3234567890123456',
+            'email' => 'wawancara@example.test',
+            'no_telepon' => '08123456781',
+            'nama_instansi' => 'Universitas Wawancara',
+            'jenjang_pendidikan' => 'MAHASISWA',
+            'nomor_induk' => 'NIM-WWC',
+            'jurusan' => 'Sistem Informasi',
+            'alamat' => 'Jl. Wawancara',
+        ]);
+        DB::table('periode_penerimaan')->insert([
+            'id_periode' => 5,
+            'nama_periode' => 'Periode Wawancara',
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2027-01-31',
+        ]);
+        DB::table('pengajuan')->insert([
+            'id_pengajuan' => 43,
+            'id_peserta' => 14,
+            'id_periode' => 5,
+            'tujuan_magang' => 'UPT TIKP',
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2027-01-31',
+            'tanggal_pengajuan' => '2026-12-01 10:00:00',
+            'status_pengajuan' => 'Wawancara',
         ]);
     }
 }

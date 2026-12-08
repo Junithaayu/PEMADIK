@@ -770,6 +770,51 @@
             font-size: 11px;
         }
 
+        .password-requirements {
+            margin-top: 9px;
+            color: #666b7c;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .password-requirements-title {
+            margin: 0 0 4px;
+            font-weight: 600;
+        }
+
+        .password-requirements-list {
+            display: grid;
+            gap: 2px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .password-requirements-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .password-requirements-list .requirement-indicator {
+            flex: 0 0 13px;
+            color: #85899a;
+            font-weight: 700;
+        }
+
+        .password-requirements-list li.is-met {
+            color: #15803d;
+        }
+
+        .password-requirements-list li.is-met .requirement-indicator {
+            color: #15803d;
+        }
+
+        .password-requirements-status {
+            margin: 5px 0 0;
+            color: #85899a;
+        }
+
         /* ================= LAYAR SEDANG (laptop kecil) ================= */
         @media (max-width: 1100px) {
             :root {
@@ -930,9 +975,6 @@
     $labelNomorInduk = $jenjang === 'MAHASISWA' ? 'NIM' : 'NISN';
     $labelJenjang = $jenjang === 'SMK' ? 'SMK / Vokasi' : ($jenjang === 'MAHASISWA' ? 'Mahasiswa S1' : '-');
 
-    // Menu Dokumen Magang aktif setelah peserta memiliki pengajuan.
-    $sudahPilihTujuan = $peserta->pengajuan()->exists();
-
     $rute = fn (string $nama, string $cadangan = '#') =>
         \Illuminate\Support\Facades\Route::has($nama) ? route($nama) : $cadangan;
 
@@ -966,13 +1008,7 @@
         <nav class="nav" aria-label="Menu utama">
             <a href="{{ $urlBeranda }}" class="nav-link">{!! $svg('home') !!} Beranda</a>
 
-            @if ($sudahPilihTujuan)
-                <a href="{{ $urlDokumen }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
-            @else
-                <span class="nav-link is-disabled" aria-disabled="true" title="Pilih tujuan magang terlebih dahulu">
-                    {!! $svg('doc') !!} Dokumen Magang
-                </span>
-            @endif
+            <a href="{{ $urlDokumen }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
 
             <a href="{{ $urlSurat }}" class="nav-link">{!! $svg('badge') !!} Surat Keterangan</a>
             <a href="{{ $urlProfil }}" class="nav-link active" aria-current="page">{!! $svg('user') !!} Profil</a>
@@ -1221,7 +1257,8 @@
                     </div>
                 </div>
 
-                <form action="{{ $adaRuteSandi ? route('peserta.profil.password') : '#' }}" method="POST">
+                <form id="profilePasswordForm"
+                      action="{{ $adaRuteSandi ? route('peserta.profil.password') : '#' }}" method="POST">
                     @csrf
 
                     <div class="form-grid">
@@ -1229,14 +1266,37 @@
                             <label for="current_password">Kata Sandi Saat Ini</label>
                             <input class="form-control" type="password" id="current_password"
                                    name="current_password" autocomplete="current-password"
-                                   placeholder="Masukkan kata sandi saat ini">
+                                   placeholder="Masukkan kata sandi saat ini" required>
                             @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="form-group">
                             <label for="password">Kata Sandi Baru</label>
                             <input class="form-control" type="password" id="password" name="password"
-                                   autocomplete="new-password" placeholder="Minimal 8 karakter">
+                                   autocomplete="new-password" placeholder="Masukkan kata sandi baru" required>
+                            <div class="password-requirements">
+                                <p class="password-requirements-title">Persyaratan kata sandi:</p>
+                                <ul class="password-requirements-list">
+                                    <li data-password-rule="length">
+                                        <span class="requirement-indicator" aria-hidden="true">○</span>
+                                        <span>Minimal 8 karakter.</span>
+                                    </li>
+                                    <li data-password-rule="case">
+                                        <span class="requirement-indicator" aria-hidden="true">○</span>
+                                        <span>Mengandung huruf besar dan kecil.</span>
+                                    </li>
+                                    <li data-password-rule="number">
+                                        <span class="requirement-indicator" aria-hidden="true">○</span>
+                                        <span>Mengandung angka.</span>
+                                    </li>
+                                    <li data-password-rule="special">
+                                        <span class="requirement-indicator" aria-hidden="true">○</span>
+                                        <span>Mengandung karakter khusus (contoh: !, @, #, $).</span>
+                                    </li>
+                                </ul>
+                                <p class="password-requirements-status" id="passwordRequirementsStatus"
+                                   aria-live="polite">Belum memenuhi semua persyaratan kata sandi.</p>
+                            </div>
                             @error('password') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
 
@@ -1244,7 +1304,8 @@
                             <label for="password_confirmation">Konfirmasi Kata Sandi Baru</label>
                             <input class="form-control" type="password" id="password_confirmation"
                                    name="password_confirmation" autocomplete="new-password"
-                                   placeholder="Ulangi kata sandi baru">
+                                   placeholder="Ulangi kata sandi baru" required>
+                            @error('password_confirmation') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
@@ -1312,6 +1373,71 @@
         var onChange = function (e) { if (!e.matches) setOpen(false); };
         if (mq.addEventListener) { mq.addEventListener('change', onChange); }
         else if (mq.addListener) { mq.addListener(onChange); }
+    })();
+
+    (function () {
+        var form = document.getElementById('profilePasswordForm');
+        var password = document.getElementById('password');
+        var confirmation = document.getElementById('password_confirmation');
+        var status = document.getElementById('passwordRequirementsStatus');
+
+        if (!form || !password || !confirmation || !status) return;
+
+        var rules = [
+            {
+                name: 'length',
+                test: function (value) { return value.length >= 8; }
+            },
+            {
+                name: 'case',
+                test: function (value) { return /[A-Z]/.test(value) && /[a-z]/.test(value); }
+            },
+            {
+                name: 'number',
+                test: function (value) { return /[0-9]/.test(value); }
+            },
+            {
+                name: 'special',
+                test: function (value) { return /[\p{P}\p{S}]/u.test(value); }
+            }
+        ];
+
+        function updatePasswordRequirements() {
+            var met = 0;
+
+            rules.forEach(function (rule) {
+                var item = form.querySelector('[data-password-rule="' + rule.name + '"]');
+                var indicator = item.querySelector('.requirement-indicator');
+                var satisfied = rule.test(password.value);
+
+                item.classList.toggle('is-met', satisfied);
+                indicator.textContent = satisfied ? '✓' : '○';
+                if (satisfied) met += 1;
+            });
+
+            status.textContent = met === rules.length
+                ? '✓ Semua persyaratan kata sandi terpenuhi.'
+                : 'Memenuhi ' + met + ' dari ' + rules.length + ' persyaratan kata sandi.';
+
+            password.setCustomValidity(
+                password.value && met !== rules.length
+                    ? 'Kata sandi belum memenuhi semua persyaratan.'
+                    : ''
+            );
+            updateConfirmation();
+        }
+
+        function updateConfirmation() {
+            confirmation.setCustomValidity(
+                confirmation.value && confirmation.value !== password.value
+                    ? 'Konfirmasi kata sandi tidak sama.'
+                    : ''
+            );
+        }
+
+        password.addEventListener('input', updatePasswordRequirements);
+        confirmation.addEventListener('input', updateConfirmation);
+        updatePasswordRequirements();
     })();
 </script>
 </body>

@@ -327,7 +327,27 @@ class AdminUptSertifikatFlowTest extends TestCase
             'kirim_notifikasi' => '1',
         ])->assertRedirect(route('admin-upt.sertifikat'));
 
-        Mail::assertSent(SertifikatMagangDiterbitkan::class);
+        Mail::assertSent(
+            SertifikatMagangDiterbitkan::class,
+            function (SertifikatMagangDiterbitkan $mail): bool {
+                $url = route(
+                    'peserta.surat-penerimaan.file',
+                    self::APPLICATION_ID
+                );
+
+                $this->assertSame($url, $mail->urlSuratPenerimaan);
+                $this->assertStringContainsString(
+                    'href="'.$url.'"',
+                    $mail->render()
+                );
+                $this->assertStringContainsString(
+                    'Buka Surat Penerimaan (PDF)',
+                    $mail->render()
+                );
+
+                return true;
+            }
+        );
         $this->assertDatabaseHas('notifikasi', [
             'id_pengajuan' => self::APPLICATION_ID,
             'email_tujuan' => 'peserta@example.test',

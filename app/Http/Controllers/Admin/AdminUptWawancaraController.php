@@ -128,6 +128,7 @@ class AdminUptWawancaraController extends Controller
         $daftarPeserta = $queryTabel
             ->with([
                 'peserta',
+                'dokumen',
                 'jadwalWawancara' => function ($jadwal) {
                     $jadwal->where('status_pelaksanaan', 'Dijadwalkan')
                         ->orderByDesc('tanggal');

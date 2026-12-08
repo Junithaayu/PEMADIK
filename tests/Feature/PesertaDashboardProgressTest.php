@@ -64,6 +64,46 @@ class PesertaDashboardProgressTest extends TestCase
         $this->assertStep($html, 'Pengumuman Kelulusan', 'pending', 'Menunggu Pengumuman Resmi');
     }
 
+    public function test_draft_status_is_shown_as_unsubmitted_with_resume_and_edit_actions(): void
+    {
+        auth('peserta')->setUser(new PesertaMagang([
+            'nama' => 'Peserta Uji',
+            'jenjang_pendidikan' => 'MAHASISWA',
+        ]));
+
+        $html = view('peserta.dashboard', [
+            'pengajuan' => new Pengajuan([
+                'status_pengajuan' => 'Draft',
+                'tujuan_magang' => 'UPT TIKP',
+            ]),
+            'sudahDikirim' => false,
+        ])->render();
+
+        $this->assertStringContainsString('Status Draft', $html);
+        $this->assertStringContainsString('belum dikirim ke admin', $html);
+        $this->assertStringContainsString('Lanjutkan draft', $html);
+        $this->assertStringContainsString('Edit data pengajuan', $html);
+    }
+
+    public function test_documents_menu_is_clickable_before_an_application_exists(): void
+    {
+        auth('peserta')->setUser(new PesertaMagang([
+            'nama' => 'Peserta Uji',
+            'jenjang_pendidikan' => 'MAHASISWA',
+        ]));
+
+        $html = view('peserta.dashboard', [
+            'pengajuan' => null,
+            'sudahDikirim' => false,
+        ])->render();
+
+        $this->assertStringContainsString(
+            'href="'.route('peserta.dokumen.index').'" class="nav-link"',
+            $html
+        );
+        $this->assertStringNotContainsString('<span class="nav-link is-disabled"', $html);
+    }
+
     #[DataProvider('publishedResults')]
     public function test_official_selection_result_completes_the_final_step(string $result): void
     {

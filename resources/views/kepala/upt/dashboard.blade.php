@@ -1763,11 +1763,21 @@
                                         ->filter()->take(2)
                                         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
                                         ->implode('') ?: 'PS';
+                                    $fotoUrl = $hasil->pengajuan?->peserta?->foto_profil_url;
                                 @endphp
                                 <tr>
                                     <td>
                                         <div class="person-cell">
-                                            <span class="person-avatar">{{ $inisialPeserta }}</span>
+                                            <span class="person-avatar">
+                                                @if ($fotoUrl)
+                                                    <img src="{{ $fotoUrl }}" alt=""
+                                                         style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                @endif
+                                                <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                                    {{ $inisialPeserta }}
+                                                </span>
+                                            </span>
                                             <div>
                                                 <div class="person-name">{{ $namaPeserta }}</div>
                                                 <div class="person-sub">{{ $institusiPeserta }}</div>

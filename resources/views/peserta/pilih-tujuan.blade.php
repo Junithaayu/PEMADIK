@@ -942,9 +942,6 @@
         $labelJenjang = $jenjang === 'SMK' ? 'Siswa SMK Terdaftar' : ($jenjang === 'MAHASISWA' ? 'Mahasiswa Terdaftar' : 'Peserta Magang');
         $fotoUrl = $peserta?->foto_profil_url;
 
-        // Menu Dokumen Magang hanya aktif setelah peserta memilih tujuan magang
-        $sudahPilihTujuan = !empty($peserta?->tujuan_magang);
-
         // Link aman sesuai struktur Dashboard
         $rute = fn (string $nama, string $cadangan = '#') =>
             \Illuminate\Support\Facades\Route::has($nama) ? route($nama) : $cadangan;
@@ -1007,15 +1004,9 @@
                     {!! $svg('home') !!} Beranda
                 </a>
 
-                @if ($sudahPilihTujuan)
-                    <a href="{{ $urlDokumen }}" class="nav-link">
-                        {!! $svg('doc') !!} Dokumen Magang
-                    </a>
-                @else
-                    <span class="nav-link is-disabled" aria-disabled="true" title="Pilih tujuan magang terlebih dahulu">
-                        {!! $svg('doc') !!} Dokumen Magang
-                    </span>
-                @endif
+                <a href="{{ $urlDokumen }}" class="nav-link">
+                    {!! $svg('doc') !!} Dokumen Magang
+                </a>
 
                 <a href="{{ $urlSuratKeterangan }}" class="nav-link">
                     {!! $svg('badge') !!} Surat Keterangan
@@ -1070,7 +1061,7 @@
                 </div>
             </header>
 
-            <form id="tujuanForm" method="POST" action="{{ url('/pengajuan') }}" style="display:contents;">
+            <form id="tujuanForm" method="POST" action="{{ route('peserta.pengajuan.store') }}" style="display:contents;">
                 @csrf
 
                 <main class="content">
@@ -1136,7 +1127,7 @@
                              aria-disabled="{{ $kuotaPenuh ? 'true' : 'false' }}">
                             <input class="lokasi-radio" type="radio" name="tujuan_magang"
                                    value="UPT TIKP" aria-label="Pilih UPT TIKP"
-                                   @checked(!$kuotaPenuh && old('tujuan_magang') === 'UPT TIKP')
+                                   @checked(!$kuotaPenuh && old('tujuan_magang', $draft?->tujuan_magang) === 'UPT TIKP')
                                    {{ $kuotaPenuh ? 'disabled' : 'required' }}>
 
                             <div class="lokasi-icon">{!! $svg('laptop') !!}</div>
@@ -1182,13 +1173,13 @@
                             <div class="field">
                                 <label for="tanggal_mulai">Tanggal Mulai</label>
                                 <input id="tanggal_mulai" name="tanggal_mulai" type="date"
-                                       value="{{ old('tanggal_mulai') }}" required>
+                                       value="{{ old('tanggal_mulai', $draft?->tanggal_mulai?->format('Y-m-d')) }}" required>
                             </div>
 
                             <div class="field">
                                 <label for="tanggal_selesai">Tanggal Selesai</label>
                                 <input id="tanggal_selesai" name="tanggal_selesai" type="date"
-                                       value="{{ old('tanggal_selesai') }}" required>
+                                       value="{{ old('tanggal_selesai', $draft?->tanggal_selesai?->format('Y-m-d')) }}" required>
                             </div>
                         </div>
 

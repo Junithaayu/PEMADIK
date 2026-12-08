@@ -855,6 +855,13 @@
             flex-shrink: 0;
         }
 
+        .certificate-action-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
         .action-primary {
             background: var(--blue2);
             color: white;
@@ -1385,6 +1392,7 @@
                                         ->take(2)
                                         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
                                         ->implode('');
+                                    $fotoUrl = $peserta?->foto_profil_url;
 
                                     $kodeRegistrasi = $pengajuan->nomor_registrasi
                                         ?? $pengajuan->kode_registrasi
@@ -1403,7 +1411,14 @@
                                     <td>
                                         <div class="person">
                                             <div class="person-avatar">
-                                                {{ $inisialPeserta ?: 'P' }}
+                                                @if ($fotoUrl)
+                                                    <img src="{{ $fotoUrl }}" alt=""
+                                                         style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                @endif
+                                                <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                                    {{ $inisialPeserta ?: 'P' }}
+                                                </span>
                                             </div>
                                             <div>
                                                 <div class="person-name-row">
@@ -1476,19 +1491,21 @@
                                                 Lihat Sertifikat
                                             </a>
                                         @elseif ($laporan)
-                                            <a href="{{ route('admin-upt.sertifikat.laporan', $pengajuan->id_pengajuan) }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="action-link action-outline">
-                                                {!! $svg('eye') !!}
-                                                Lihat Laporan
-                                            </a>
-                                            <a href="{{ route('admin-upt.sertifikat.kelola', $pengajuan->id_pengajuan) }}"
-                                               class="action-link action-primary">
-                                                {!! $svg('edit') !!}
-                                                Terbitkan Sertifikat
-                                                {!! $svg('arrowright') !!}
-                                            </a>
+                                            <div class="certificate-action-stack">
+                                                <a href="{{ route('admin-upt.sertifikat.laporan', $pengajuan->id_pengajuan) }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   class="action-link action-outline">
+                                                    {!! $svg('eye') !!}
+                                                    Lihat Laporan
+                                                </a>
+                                                <a href="{{ route('admin-upt.sertifikat.kelola', $pengajuan->id_pengajuan) }}"
+                                                   class="action-link action-primary">
+                                                    {!! $svg('edit') !!}
+                                                    Terbitkan Sertifikat
+                                                    {!! $svg('arrowright') !!}
+                                                </a>
+                                            </div>
                                         @else
                                             <span class="action-muted">
                                                 {!! $svg('clock') !!}

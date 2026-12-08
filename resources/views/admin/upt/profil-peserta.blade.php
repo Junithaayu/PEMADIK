@@ -29,8 +29,18 @@
         ? \Illuminate\Support\Carbon::parse($tanggal)->locale('id')->translatedFormat('j F Y')
         : '-';
     $statusSeleksi = $pengajuan->hasilSeleksi?->status
-        ?? ($pengajuan->hasilSeleksi?->keputusan_pimpinan === 'Ditolak' ? 'Ditolak' : 'Diterima');
-    $labelStatus = $statusSeleksi === 'Diterima' ? 'Diterima magang' : 'Tidak diterima';
+        ?? match ($pengajuan->status_pengajuan) {
+            'Terverifikasi' => 'Terverifikasi',
+            'Wawancara' => 'Wawancara',
+            default => $pengajuan->hasilSeleksi?->keputusan_pimpinan === 'Ditolak' ? 'Ditolak' : 'Diterima',
+        };
+    $labelStatus = match ($statusSeleksi) {
+        'Terverifikasi' => 'Menunggu Wawancara',
+        'Wawancara' => 'Tahap Wawancara',
+        'Diterima' => 'Diterima magang',
+        default => 'Tidak diterima',
+    };
+    $kembaliKeSeleksi = $kembaliKeSeleksi ?? false;
     $tanggalMulai = $pengajuan->tanggal_mulai ?? $periode?->tanggal_mulai;
     $tanggalSelesai = $pengajuan->tanggal_selesai ?? $periode?->tanggal_selesai;
     $durasiBulan = $tanggalMulai && $tanggalSelesai
@@ -62,7 +72,7 @@
             --blue-hover: #0847b5;
             --text: #20212b;
             --muted: #606477;
-            --soft: #8992a5;
+            --soft: #6b7385;
             --border: #d9dce8;
             --bg: #f7f6ff;
             --green: #15803d;
@@ -340,8 +350,8 @@
             flex-wrap: nowrap;
             margin-bottom: 20px;
             color: var(--blue2);
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
             line-height: 1.4;
             white-space: nowrap;
         }
@@ -377,21 +387,23 @@
         .page-heading h1 {
             margin: 0;
             color: var(--text);
-            font-size: 26px;
-            font-weight: 700;
-            line-height: 1.25;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 1.3;
+            letter-spacing: -0.02em;
         }
 
         .status-pill {
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            padding: 7px 11px;
+            align-self: flex-start;
+            padding: 5px 9px;
             border: 1px solid #bbf7d0;
             border-radius: 999px;
             background: #f0fdf4;
             color: var(--green);
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             line-height: 1.3;
             white-space: nowrap;
@@ -611,7 +623,7 @@
 
         .profile-layout {
             display: grid;
-            grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr);
+            grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
             gap: 14px;
             align-items: start;
         }
@@ -620,12 +632,12 @@
             display: flex;
             min-width: 0;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
 
         .profile-layout .panel {
-            padding: 16px;
-            border-radius: 10px;
+            padding: 16px 18px;
+            border-radius: 12px;
         }
 
         .page-footer {
@@ -652,76 +664,82 @@
         }
 
         .profile-overview .person-avatar {
-            width: 38px;
-            height: 38px;
-            font-size: 11px;
+            width: 40px;
+            height: 40px;
+            font-size: 12px;
         }
 
         .profile-overview h2 {
             margin: 0;
             color: var(--text);
-            font-size: 18px;
-            font-weight: 700;
-            line-height: 1.3;
+            font-size: 17px;
+            font-weight: 600;
+            line-height: 1.35;
         }
 
         .profile-overview p {
             margin: 4px 0 0;
             color: var(--muted);
-            font-size: 14px;
-            line-height: 1.4;
+            font-size: 12px;
+            line-height: 1.45;
             overflow-wrap: anywhere;
         }
 
         .profile-facts {
             display: grid;
-            gap: 12px;
+            gap: 10px;
         }
 
         .profile-fact-label,
         .registration-label {
             margin-bottom: 4px;
             color: var(--soft);
-            font-size: 13px;
+            font-size: 11px;
             font-weight: 500;
-            line-height: 1.35;
+            line-height: 1.4;
         }
 
         .profile-fact-value,
         .registration-value {
             color: var(--text);
-            font-size: 14px;
+            font-size: 12px;
             font-weight: 500;
-            line-height: 1.5;
+            line-height: 1.45;
+            font-variant-numeric: tabular-nums;
             overflow-wrap: anywhere;
         }
 
         .registration-description {
-            margin: -7px 0 14px;
+            margin: 0 0 12px;
             color: var(--muted);
             font-size: 12px;
             line-height: 1.5;
         }
 
         .registration-section + .registration-section {
-            margin-top: 12px;
-            padding-top: 12px;
+            margin-top: 10px;
+            padding-top: 10px;
             border-top: 1px solid #e7ebf3;
         }
 
         .registration-section-title {
             margin: 0 0 9px;
             color: var(--soft);
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 0.45px;
-            line-height: 1.35;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.35px;
+            line-height: 1.4;
             text-transform: uppercase;
         }
 
         .registration-list {
             display: grid;
-            gap: 8px;
+            gap: 9px;
+        }
+
+        .registration-section + .registration-section .registration-list {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 9px 12px;
         }
 
         .registration-note {
@@ -736,10 +754,11 @@
 
         .panel-title-row {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px 10px;
+            margin-bottom: 10px;
         }
 
         .panel-title {
@@ -749,9 +768,9 @@
             min-width: 0;
             margin: 0;
             color: var(--text);
-            font-size: 16px;
-            font-weight: 700;
-            line-height: 1.3;
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.35;
         }
 
         .panel-title svg {
@@ -766,7 +785,7 @@
             border-radius: 999px;
             background: #e8f8ef;
             color: var(--green);
-            font-size: 13px;
+            font-size: 11px;
             font-weight: 600;
             line-height: 1.3;
             white-space: nowrap;
@@ -785,8 +804,8 @@
         .period-dates {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-            padding: 12px 13px;
+            gap: 10px;
+            padding: 11px 12px;
             border-radius: 8px;
             background: #f4f6f9;
         }
@@ -794,14 +813,14 @@
         .period-date-label {
             margin-bottom: 4px;
             color: var(--soft);
-            font-size: 13px;
+            font-size: 11px;
         }
 
         .period-date-value {
             color: var(--text);
-            font-size: 14px;
+            font-size: 12px;
             font-weight: 600;
-            line-height: 1.4;
+            line-height: 1.45;
             overflow-wrap: anywhere;
         }
 
@@ -825,10 +844,11 @@
 
         .participant-document {
             display: grid;
-            grid-template-columns: 22px minmax(0, 1fr) auto;
+            grid-template-columns: 26px minmax(0, 1fr) max-content;
             align-items: center;
-            gap: 8px;
-            min-height: 38px;
+            gap: 10px;
+            min-height: 44px;
+            padding: 8px 0;
             border-bottom: 1px solid #e7ebf3;
         }
 
@@ -840,21 +860,21 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 22px;
-            height: 22px;
+            width: 26px;
+            height: 26px;
             border-radius: 5px;
             background: #eef4ff;
             color: var(--blue2);
         }
 
         .document-icon svg {
-            width: 12px;
-            height: 12px;
+            width: 14px;
+            height: 14px;
         }
 
         .participant-document-name {
             color: var(--text);
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             line-height: 1.35;
             overflow-wrap: anywhere;
@@ -863,7 +883,7 @@
         .participant-document-file {
             margin-top: 3px;
             color: var(--soft);
-            font-size: 12px;
+            font-size: 11px;
             line-height: 1.4;
             overflow-wrap: anywhere;
         }
@@ -873,12 +893,12 @@
             align-items: center;
             justify-content: center;
             gap: 4px;
-            min-height: 22px;
-            padding: 0 8px;
+            min-height: 28px;
+            padding: 0 10px;
             border-radius: 5px;
             background: var(--blue2);
             color: white;
-            font-size: 13px;
+            font-size: 10px;
             font-weight: 600;
             line-height: 1.2;
             white-space: nowrap;
@@ -889,8 +909,8 @@
         }
 
         .document-link svg {
-            width: 9px;
-            height: 9px;
+            width: 12px;
+            height: 12px;
         }
 
         .documents-footnote {
@@ -917,14 +937,14 @@
 
         .official-details {
             color: var(--text);
-            font-size: 12px;
+            font-size: 11px;
             line-height: 1.55;
         }
 
         .official-details strong {
             display: block;
             margin-bottom: 3px;
-            font-size: 14px;
+            font-size: 12px;
             font-weight: 600;
         }
 
@@ -935,7 +955,7 @@
         .report-status {
             margin: 0 0 8px;
             color: #c2410c;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             line-height: 1.35;
         }
@@ -960,14 +980,14 @@
         }
 
         .certificate-heading svg {
-            width: 11px;
-            height: 11px;
+            width: 14px;
+            height: 14px;
             color: var(--soft);
         }
 
         .certificate-heading strong {
             color: var(--text);
-            font-size: 14px;
+            font-size: 12px;
             font-weight: 600;
         }
 
@@ -985,9 +1005,17 @@
         }
 
         .certificate-notice svg {
-            width: 10px;
-            height: 10px;
+            width: 12px;
+            height: 12px;
             flex-shrink: 0;
+        }
+
+        .report-card .document-link,
+        .certificate-description + .document-link {
+            display: flex;
+            width: max-content;
+            max-width: 100%;
+            margin-top: 10px;
         }
 
         .empty-note {
@@ -1095,7 +1123,7 @@
             .back-link {
                 gap: 8px;
                 margin-bottom: 13px;
-                font-size: 14px;
+                font-size: 12px;
             }
 
             .back-link svg {
@@ -1108,12 +1136,12 @@
             }
 
             .page-heading h1 {
-                font-size: 26px;
+                font-size: 20px;
             }
 
             .page-description {
                 margin-top: 4px;
-                font-size: 13px;
+                font-size: 12px;
             }
 
             .profile-layout {
@@ -1145,12 +1173,12 @@
             }
 
             .profile-overview h2 {
-                font-size: 18px;
+                font-size: 16px;
             }
 
             .profile-overview p {
                 margin-top: 2px;
-                font-size: 14px;
+                font-size: 12px;
             }
 
             .profile-facts {
@@ -1160,18 +1188,18 @@
             .profile-fact-label,
             .registration-label {
                 margin-bottom: 3px;
-                font-size: 13px;
+                font-size: 11px;
             }
 
             .profile-fact-value,
             .registration-value {
-                font-size: 14px;
+                font-size: 12px;
             }
 
             .status-pill {
                 align-self: flex-start;
                 padding: 3px 6px;
-                font-size: 13px;
+                font-size: 11px;
             }
 
             .panel-title-row {
@@ -1180,17 +1208,17 @@
 
             .panel-title {
                 gap: 5px;
-                font-size: 16px;
+                font-size: 14px;
             }
 
             .panel-title svg {
-                width: 11px;
-                height: 11px;
+                width: 14px;
+                height: 14px;
             }
 
             .mini-badge {
                 padding: 3px 5px;
-                font-size: 13px;
+                font-size: 11px;
             }
 
             .period-dates {
@@ -1199,16 +1227,16 @@
             }
 
             .period-date-label {
-                font-size: 13px;
+                font-size: 11px;
             }
 
             .period-date-value {
-                font-size: 14px;
+                font-size: 12px;
             }
 
             .period-note {
                 margin-top: 7px;
-                font-size: 12px;
+                font-size: 11px;
             }
 
             .documents-description {
@@ -1228,18 +1256,18 @@
             }
 
             .participant-document-name {
-                font-size: 13px;
+                font-size: 12px;
             }
 
             .participant-document-file {
                 margin-top: 2px;
-                font-size: 12px;
+                font-size: 11px;
             }
 
             .document-link {
-                min-height: 21px;
-                padding: 0 7px;
-                font-size: 13px;
+                min-height: 26px;
+                padding: 0 9px;
+                font-size: 10px;
             }
 
             .documents-footnote {
@@ -1259,25 +1287,25 @@
             }
 
             .official-details {
-                font-size: 12px;
+                font-size: 11px;
             }
 
             .official-details strong {
-                font-size: 14px;
+                font-size: 12px;
             }
 
             .report-status {
-                font-size: 13px;
+                font-size: 12px;
             }
 
             .report-description,
             .certificate-description,
             .certificate-notice {
-                font-size: 12px;
+                font-size: 11px;
             }
 
             .certificate-heading strong {
-                font-size: 14px;
+                font-size: 12px;
             }
         }
 
@@ -1361,6 +1389,23 @@
             }
         }
 
+        @media (max-width: 480px) {
+            .participant-document,
+            .official-document {
+                grid-template-columns: 26px minmax(0, 1fr);
+                gap: 8px 10px;
+            }
+
+            .participant-document .document-link,
+            .participant-document .mini-badge,
+            .official-document .document-link {
+                grid-column: 2;
+                justify-self: start;
+                max-width: 100%;
+                margin-top: 8px;
+            }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .sidebar,
             .scrim {
@@ -1368,450 +1413,6 @@
             }
         }
 
-
-        /* Penyesuaian tipografi halaman Profil Peserta */
-        @media (min-width: 901px) {
-            /* Judul halaman */
-            .page-heading h1 {
-                font-size: 24px;
-                line-height: 1.3;
-            }
-
-            .page-description {
-                font-size: 13px;
-            }
-
-            /* Kartu identitas peserta */
-            .profile-overview h2 {
-                font-size: 17px;
-                line-height: 1.35;
-            }
-
-            .profile-overview p {
-                font-size: 11px;
-                line-height: 1.4;
-            }
-
-            .status-pill {
-                font-size: 11px;
-                padding: 5px 9px;
-            }
-
-            .profile-fact-label,
-            .registration-label {
-                font-size: 11px;
-                line-height: 1.4;
-            }
-
-            .profile-fact-value,
-            .registration-value {
-                font-size: 12px;
-                line-height: 1.5;
-            }
-
-            /* Judul dan isi panel */
-            .panel-title {
-                font-size: 15px;
-                line-height: 1.35;
-            }
-
-            .registration-description,
-            .period-note,
-            .documents-description,
-            .documents-footnote,
-            .report-description,
-            .certificate-description {
-                font-size: 11px;
-                line-height: 1.5;
-            }
-
-            .registration-section-title {
-                font-size: 11px;
-                margin-bottom: 8px;
-            }
-
-            .registration-note {
-                font-size: 10px;
-            }
-
-            /* Periode magang */
-            .mini-badge {
-                font-size: 10px;
-            }
-
-            .period-date-label {
-                font-size: 11px;
-            }
-
-            .period-date-value {
-                font-size: 13px;
-            }
-
-            /* Dokumen peserta */
-            .participant-document-name {
-                font-size: 12px;
-            }
-
-            .participant-document-file {
-                font-size: 10px;
-            }
-
-            .document-link {
-                font-size: 11px;
-                min-height: 28px;
-                padding: 0 9px;
-            }
-
-            /* Dokumen resmi dan sertifikat */
-            .official-details {
-                font-size: 11px;
-            }
-
-            .official-details strong {
-                font-size: 12px;
-            }
-
-            .report-status,
-            .certificate-heading strong {
-                font-size: 12px;
-            }
-
-            .certificate-notice {
-                font-size: 10px;
-            }
-
-            .page-footer {
-                font-size: 10px;
-            }
-        }
-
-        /* Tipografi dan tata letak Profil Peserta (patch override) */
-
-    :root {
-        /* abu-abu lebih gelap supaya label terbaca (kontras sebelumnya ~3:1) */
-        --soft: #6b7385;
-    }
-
-    /* ---------- Judul halaman ---------- */
-    .page-heading h1 {
-        font-size: 24px;
-        font-weight: 700;
-        line-height: 1.3;
-    }
-
-    .page-description {
-        font-size: 14px;
-        line-height: 1.5;
-    }
-
-    /* ---------- Layout 2 kolom (5 : 7) ---------- */
-    .profile-layout {
-        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-        gap: 16px;
-    }
-
-    .profile-column {
-        gap: 16px;
-    }
-
-    .profile-layout .panel {
-        padding: 18px 20px;
-        border-radius: 12px;
-    }
-
-    /* ---------- Judul card: seragam, tidak patah ---------- */
-    .panel-title-row {
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        margin-bottom: 12px;
-    }
-
-    .panel-title {
-        font-size: 16px;
-        font-weight: 600;
-        line-height: 1.3;
-        white-space: nowrap;
-    }
-
-    .panel-title svg {
-        width: 18px;
-        height: 18px;
-    }
-
-    .mini-badge,
-    .status-pill {
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.3;
-        white-space: nowrap;
-    }
-
-    .mini-badge {
-        padding: 3px 10px;
-    }
-
-    .status-pill {
-        align-self: flex-start;
-        padding: 4px 12px;
-    }
-
-    /* ---------- Kartu identitas ---------- */
-    .profile-overview {
-        gap: 12px;
-    }
-
-    .profile-overview .person-avatar {
-        width: 44px;
-        height: 44px;
-        font-size: 14px;
-    }
-
-    .profile-overview h2 {
-        font-size: 17px;
-        font-weight: 600;
-        line-height: 1.35;
-        text-transform: capitalize; /* "tanaya maritza" -> "Tanaya Maritza" */
-    }
-
-    .profile-overview p {
-        margin-top: 2px;
-        font-size: 13px;
-        line-height: 1.4;
-    }
-
-    .profile-facts {
-        gap: 14px;
-    }
-
-    /* ---------- Label kecil abu-abu, nilai medium ---------- */
-    .profile-fact-label,
-    .registration-label,
-    .period-date-label {
-        margin-bottom: 2px;
-        font-size: 12px;
-        font-weight: 400;
-        line-height: 1.4;
-        color: var(--soft);
-    }
-
-    .profile-fact-value,
-    .registration-value,
-    .period-date-value {
-        font-size: 14px;
-        font-weight: 500;
-        line-height: 1.5;
-        color: var(--text);
-        font-variant-numeric: tabular-nums; /* angka NIK & WA sejajar */
-    }
-
-    /* "JAWA TIMUR" / "KABUPATEN LAMONGAN" -> "Jawa Timur" / "Kabupaten Lamongan"
-    (hanya tampilan, data di database tidak berubah) */
-    .registration-value {
-        text-transform: capitalize;
-    }
-
-    /* ---------- Data registrasi ---------- */
-    .registration-description {
-        margin: -6px 0 14px;
-        font-size: 13px;
-        line-height: 1.5;
-    }
-
-    .registration-section + .registration-section {
-        margin-top: 14px;
-        padding-top: 14px;
-    }
-
-    .registration-section-title {
-        margin-bottom: 10px;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-    }
-
-    .registration-list {
-        gap: 12px;
-    }
-
-    /* Alamat domisili jadi 2 kolom supaya card lebih pendek */
-    .registration-section + .registration-section .registration-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px 16px;
-    }
-
-    .registration-note {
-        font-size: 12px;
-    }
-
-    /* ---------- Periode magang ---------- */
-    .period-dates {
-        gap: 16px;
-        padding: 12px 16px;
-    }
-
-    .period-note {
-        margin-top: 10px;
-        font-size: 13px;
-        line-height: 1.5;
-    }
-
-    /* ---------- Daftar dokumen: lebih lega ---------- */
-    .documents-description {
-        margin: -4px 0 8px;
-        font-size: 13px;
-        line-height: 1.5;
-    }
-
-    .participant-document {
-        grid-template-columns: 32px minmax(0, 1fr) auto;
-        gap: 12px;
-        min-height: 56px;
-        padding: 10px 0;
-    }
-
-    .document-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-    }
-
-    .document-icon svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    .participant-document-name {
-        font-size: 14px;
-        font-weight: 500;
-        line-height: 1.35;
-    }
-
-    .participant-document-file {
-        margin-top: 2px;
-        font-size: 12px;
-    }
-
-    .document-link {
-        gap: 6px;
-        min-height: 32px;
-        padding: 0 12px;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-
-    .document-link svg {
-        width: 14px;
-        height: 14px;
-    }
-
-    .documents-footnote {
-        margin-top: 10px;
-        font-size: 12px;
-    }
-
-    /* ---------- Dokumen resmi ---------- */
-    .official-document {
-        grid-template-columns: 32px minmax(0, 1fr) auto;
-        gap: 12px;
-        padding: 12px 14px;
-        border-radius: 10px;
-    }
-
-    .official-document .document-icon {
-        width: 32px;
-        height: 32px;
-    }
-
-    .official-details {
-        font-size: 13px;
-        line-height: 1.55;
-        color: var(--muted);
-    }
-
-    .official-details strong {
-        margin-bottom: 2px;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--text);
-    }
-
-    /* ---------- Laporan akhir & sertifikat ---------- */
-    .report-status {
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    .report-description,
-    .certificate-description {
-        font-size: 13px;
-        line-height: 1.55;
-    }
-
-    .certificate-heading {
-        gap: 8px;
-        margin-bottom: 6px;
-    }
-
-    .certificate-heading svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    .certificate-heading strong {
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    .certificate-notice {
-        gap: 8px;
-        margin-top: 12px;
-        padding: 8px 12px;
-        border-radius: 8px;
-        font-size: 12px;
-    }
-
-    .certificate-notice svg {
-        width: 14px;
-        height: 14px;
-    }
-
-    .empty-note {
-        font-size: 13px;
-    }
-
-    .page-footer {
-        margin-top: 20px;
-        font-size: 12px;
-    }
-
-    /* ---------- Mobile: kolom tunggal, tombol tidak menyempit ---------- */
-    @media (max-width: 700px) {
-        .profile-layout {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    @media (max-width: 480px) {
-        .participant-document,
-        .official-document {
-            grid-template-columns: 32px minmax(0, 1fr);
-        }
-
-        .participant-document .document-link,
-        .participant-document .mini-badge,
-        .official-document .document-link {
-            grid-column: 2;
-            justify-self: start;
-        }
-    }
-
-    .panel-title { font-size: 15px; }
-    .profile-overview h2 { font-size: 16px; }
-    .profile-fact-value,
-    .registration-value,
-    .period-date-value,
-    .participant-document-name { font-size: 13px; }
 
     .nav-bottom .nav-link { 
         width: 100%;
@@ -1908,8 +1509,8 @@
         </header>
 
         <main class="content">
-            <a href="{{ route('admin-upt.riwayat', [], false) }}" class="back-link">
-                {!! $svg('back') !!} Kembali ke riwayat
+            <a href="{{ $kembaliKeSeleksi ? route('admin-upt.wawancara', [], false) : route('admin-upt.riwayat', [], false) }}" class="back-link">
+                {!! $svg('back') !!} {{ $kembaliKeSeleksi ? 'Kembali ke Seleksi Wawancara' : 'Kembali ke riwayat' }}
             </a>
 
             <div class="page-heading">

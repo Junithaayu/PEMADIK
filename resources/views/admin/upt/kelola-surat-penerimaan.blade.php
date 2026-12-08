@@ -356,6 +356,13 @@
             font-weight: 600;
         }
 
+        .action-link[type="submit"] {
+            padding: 0;
+            border: 0;
+            background: none;
+            cursor: pointer;
+        }
+
         .action-link svg {
             width: 14px;
             height: 14px;
@@ -1295,6 +1302,7 @@
         ->implode('');
 
     $namaPeserta = $peserta->nama ?? 'Nama peserta tidak tersedia';
+    $fotoUrl = $peserta?->foto_profil_url;
     $inisialPeserta = collect(preg_split('/\s+/', trim($namaPeserta)))
         ->filter()
         ->take(2)
@@ -1468,7 +1476,16 @@
             <section class="card participant-card">
                 <div class="participant-info">
                     <div class="participant-avatar-wrap">
-                        <div class="participant-avatar">{{ $inisialPeserta ?: 'P' }}</div>
+                        <div class="participant-avatar">
+                            @if ($fotoUrl)
+                                <img src="{{ $fotoUrl }}" alt=""
+                                     style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                            @endif
+                            <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                {{ $inisialPeserta ?: 'P' }}
+                            </span>
+                        </div>
                         <span class="participant-check" aria-hidden="true">
                             {!! $svg('check') !!}
                         </span>
@@ -1536,7 +1553,7 @@
 
                     <span class="ready-badge">
                         <i></i>
-                        {{ $sudahDiterbitkan ? 'Terkirim' : ($hasilDiterima ? 'Siap Diterbitkan' : 'Belum Memenuhi Syarat') }}
+                        {{ $sudahDiterbitkan ? 'Sudah Diterbitkan' : ($hasilDiterima ? 'Siap Diterbitkan' : 'Belum Memenuhi Syarat') }}
                     </span>
                 </div>
 
@@ -1566,13 +1583,20 @@
 
                 @if($sudahDiterbitkan)
                     <div class="alert alert-success">
-                        Surat Penerimaan berhasil diterbitkan. Status: <strong>Terkirim</strong>.
+                        Surat Penerimaan sudah diterbitkan. Status peserta: <strong>Diterima</strong>.
                     </div>
                     @if($urlSuratTersimpan)
                         <a href="{{ $urlSuratTersimpan }}" class="action-link action-outline" target="_blank" rel="noopener">
                             {!! $svg('eye') !!} Lihat Surat Penerimaan
                         </a>
                     @endif
+                    <form action="{{ route('admin-upt.surat-penerimaan.kirim-ulang-notifikasi', $pengajuan->id_pengajuan) }}"
+                          method="POST">
+                        @csrf
+                        <button type="submit" class="action-link action-outline">
+                            Kirim Ulang Email Notifikasi
+                        </button>
+                    </form>
                 @else
                     @if(!$hasilDiterima)
                         <div class="alert alert-danger">

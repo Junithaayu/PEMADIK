@@ -1420,16 +1420,17 @@
                     <div class="stage-head">
                         <div class="stage-icon" aria-hidden="true">{!! $svg('checklist') !!}</div>
                         <div>
-                            <p class="stage-label">TAHAPAN BERJALAN</p>
+                            <p class="stage-label">{{ $pengajuan ? 'TAHAPAN BERJALAN' : 'DOKUMEN MAGANG' }}</p>
                             <h1 class="stage-title">
-                                {{ match ($tahapAktif) { 2 => 'Sedang Mengisi Berkas Pendaftaran', 3 => 'Sedang Menunggu Seleksi Dokumen', 4 => 'Tahap Wawancara', 5 => 'Pengumuman Kelulusan', default => 'Proses Pendaftaran' } }}
-                                <span class="stage-badge">
-                                    Tahap {{ $tahapAktif }} dari 5
-                                </span>
+                                {{ $pengajuan ? match ($tahapAktif) { 2 => 'Sedang Mengisi Berkas Pendaftaran', 3 => 'Sedang Menunggu Seleksi Dokumen', 4 => 'Tahap Wawancara', 5 => 'Pengumuman Kelulusan', default => 'Proses Pendaftaran' } : 'Dokumen Magang' }}
+                                @if ($pengajuan)
+                                    <span class="stage-badge">Tahap {{ $tahapAktif }} dari 5</span>
+                                @endif
                             </h1>
                         </div>
                     </div>
 
+                    @if ($pengajuan)
                     <div class="stepper-wrap">
                         <ol class="stepper" style="--progress-width:{{ $progressWidth }};">
                             @foreach ($steps as $i => $step)
@@ -1449,6 +1450,7 @@
                             @endforeach
                         </ol>
                     </div>
+                    @endif
 
                     @if (session('error'))
                         <div class="flash-error" role="alert">{{ session('error') }}</div>
@@ -1463,10 +1465,21 @@
                                     <p class="form-sub">Pastikan seluruh informasi terisi akurat sesuai identitas resmi</p>
                                 </div>
                             </div>
-                            <span class="status-pill {{ $jumlahTerunggah === 4 ? 'is-complete' : '' }}">
-                                {{ $jumlahTerunggah === 4 ? 'Dokumen Lengkap' : 'Proses Pengisian' }}
+                            <span class="status-pill {{ $pengajuan && $pengajuan->status_pengajuan !== \App\Models\Pengajuan::STATUS_DRAFT ? 'is-complete' : '' }}">
+                                @if (!$pengajuan)
+                                    Belum ada pengajuan
+                                @else
+                                    {{ $pengajuan->status_pengajuan === \App\Models\Pengajuan::STATUS_DRAFT ? 'Draft - Belum Dikirim' : ($jumlahTerunggah === 4 ? 'Dokumen Lengkap' : 'Pengajuan Terkirim') }}
+                                @endif
                             </span>
                         </div>
+
+                        @unless ($pengajuan)
+                            <p class="form-sub" role="status">
+                                Lengkapi dan simpan pengajuan terlebih dahulu agar dokumen dapat diunggah.
+                                <a href="{{ route('peserta.pengajuan.create') }}">Mulai Pengajuan</a>
+                            </p>
+                        @endunless
 
                         <h3 class="section-title">
                             {!! $svg('doc') !!}
@@ -1510,7 +1523,7 @@
                                             </a>
                                         @endif
 
-                                        @if (!$sudahDikirim)
+                                        @if ($pengajuan && !$sudahDikirim)
                                             <form method="POST" action="{{ route('peserta.dokumen.store') }}"
                                                 enctype="multipart/form-data" class="doc-upload-form">
                                                 @csrf
@@ -1537,7 +1550,7 @@
                             @endforeach
                         </div>
 
-                        @if (!$sudahDikirim)
+                        @if ($pengajuan && !$sudahDikirim)
                             <div class="bottom-actions">
                                 @if ($jumlahTerunggah < 4)
                                     <p class="bottom-hint">
@@ -1545,9 +1558,12 @@
                                     </p>
                                 @endif
 
-                                <a href="{{ $urlBeranda }}" class="btn btn-outline">
-                                    Simpan Draf
-                                </a>
+                                @if ($pengajuan->status_pengajuan === \App\Models\Pengajuan::STATUS_DRAFT)
+                                    <form method="POST" action="{{ route('peserta.dokumen.draft') }}" style="margin:0;">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline">Simpan Draft</button>
+                                    </form>
+                                @endif
 
                                 <form id="formKirimPengajuan" method="POST" action="{{ route('peserta.dokumen.kirim') }}" style="margin:0;">
                                     @csrf
@@ -1555,7 +1571,7 @@
                                             class="btn btn-primary"
                                             id="btnBukaKonfirmasi"
                                             {{ $jumlahTerunggah < 4 ? 'disabled' : '' }}>
-                                        Kirim Berkas Pendaftaran
+                                        Kirim Pengajuan
                                         {!! $svg('arrow') !!}
                                     </button>
                                 </form>
@@ -1663,7 +1679,7 @@
                         return;
                     }
                     if (file.size > maxMb * 1024 * 1024) {
-                        err.textContent = 'Ukuran berkas melebihi ' + maxMb + 'MB.';
+                        err.textContent = 'Ukuran file melebihi batas maksimal ' + maxMb + ' MB. Silakan pilih file dengan ukuran lebih kecil.';
                         input.value = '';
                         return;
                     }

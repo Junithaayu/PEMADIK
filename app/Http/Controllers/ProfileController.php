@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
 {
@@ -46,9 +49,9 @@ class ProfileController extends Controller
         return back()->with('success', 'Data profil berhasil diperbarui.');
     }
 
-    public function updateFoto(Request $request)
+    public function updateFoto(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'foto_profil' => [
                 'required',
                 'image',
@@ -58,17 +61,61 @@ class ProfileController extends Controller
         ]);
 
         $peserta = Auth::guard('peserta')->user();
+        $pathLama = $peserta->foto_profil;
 
-        if ($peserta->foto_profil) {
-            Storage::disk('public')->delete($peserta->foto_profil);
+        try {
+            $pathBaru = $validated['foto_profil']->store(
+                'foto-profil-peserta',
+                'public'
+            );
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menyimpan foto profil peserta.', [
+                'id_peserta' => $peserta->id_peserta,
+                'exception' => $exception,
+            ]);
+
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal disimpan. Foto sebelumnya tetap digunakan.',
+            ]);
         }
 
-        $path = $request->file('foto_profil')
-            ->store('foto-profil-peserta', 'public');
+        $disk = Storage::disk('public');
 
-        $peserta->update([
-            'foto_profil' => $path,
-        ]);
+        if (! $pathBaru || ! $disk->exists($pathBaru)) {
+            if ($pathBaru) {
+                $disk->delete($pathBaru);
+            }
+
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal disimpan. Foto sebelumnya tetap digunakan.',
+            ]);
+        }
+
+        try {
+            $peserta->foto_profil = $pathBaru;
+
+            if (! $peserta->save()) {
+                $disk->delete($pathBaru);
+
+                return back()->withErrors([
+                    'foto_profil' => 'Foto profil gagal diperbarui. Foto sebelumnya tetap digunakan.',
+                ]);
+            }
+        } catch (\Throwable $exception) {
+            $disk->delete($pathBaru);
+            Log::error('Gagal memperbarui path foto profil peserta.', [
+                'id_peserta' => $peserta->id_peserta,
+                'exception' => $exception,
+            ]);
+
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal diperbarui. Foto sebelumnya tetap digunakan.',
+            ]);
+        }
+
+        if ($pathLama && $pathLama !== $pathBaru) {
+            $disk->delete($pathLama);
+        }
 
         return back()->with('success', 'Foto profil berhasil diperbarui.');
     }
@@ -76,14 +123,21 @@ class ProfileController extends Controller
     public function hapusFoto()
     {
         $peserta = Auth::guard('peserta')->user();
+        $pathFoto = $peserta->foto_profil;
 
-        if ($peserta->foto_profil) {
-            Storage::disk('public')->delete($peserta->foto_profil);
+        if (! $pathFoto) {
+            return back()->with('success', 'Foto profil berhasil dihapus.');
+        }
 
-            $peserta->update([
-                'foto_profil' => null,
+        $peserta->foto_profil = null;
+
+        if (! $peserta->save()) {
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal dihapus.',
             ]);
         }
+
+        Storage::disk('public')->delete($pathFoto);
 
         return back()->with('success', 'Foto profil berhasil dihapus.');
     }
@@ -100,8 +154,13 @@ class ProfileController extends Controller
             'password' => [
                 'required',
                 'string',
-                'min:8',
                 'confirmed',
+                Password::min(8)->rules([
+                    'regex:/[A-Z]/',
+                    'regex:/[a-z]/',
+                    'regex:/[0-9]/',
+                    'regex:/[\p{P}\p{S}]/u',
+                ]),
                 'different:current_password',
             ],
         ], [

@@ -16,7 +16,7 @@ class PendaftarDashboardController extends Controller
         $peserta = auth('peserta')->user();
 
         // Mengambil pengajuan terbaru milik peserta.
-        $pengajuan = Pengajuan::with([
+        $pengajuan = Pengajuan::withoutGlobalScope('submitted')->with([
             'hasilSeleksi',
             'suratPenerimaan',
             'laporanAkhir',
@@ -26,12 +26,14 @@ class PendaftarDashboardController extends Controller
             ->latest('id_pengajuan')
             ->first();
 
-        // Memeriksa apakah pengajuan sudah dikirim.
         $sudahDikirim = $pengajuan
-            ? Storage::disk('private')->exists(
-                "status-pengajuan/{$pengajuan->id_pengajuan}/terkirim.flag"
-            )
-            : false;
+            && $pengajuan->status_pengajuan !== Pengajuan::STATUS_DRAFT
+            && (
+                ! in_array($pengajuan->status_pengajuan, ['Diajukan', null], true)
+                || Storage::disk('private')->exists(
+                    "status-pengajuan/{$pengajuan->id_pengajuan}/terkirim.flag"
+                )
+            );
 
         // Mengambil jadwal wawancara terbaru yang masih dijadwalkan.
         $jadwalWawancara = $pengajuan

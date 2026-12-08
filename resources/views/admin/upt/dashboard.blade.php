@@ -1573,6 +1573,7 @@
                                         ->take(2)
                                         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
                                         ->implode('');
+                                    $fotoUrl = $peserta?->foto_profil_url;
 
                                     $instansiPeserta = $peserta?->nama_instansi ?? '';
                                     $jurusanPeserta = $peserta?->jurusan ?? 'Magang';
@@ -1591,7 +1592,16 @@
                                 @endphp
 
                                 <div class="queue-item">
-                                    <div class="queue-avatar">{{ $inisialPeserta ?: 'P' }}</div>
+                                    <div class="queue-avatar">
+                                        @if ($fotoUrl)
+                                            <img src="{{ $fotoUrl }}" alt=""
+                                                 style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                        @endif
+                                        <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                            {{ $inisialPeserta ?: 'P' }}
+                                        </span>
+                                    </div>
                                     <div class="queue-info">
                                         <div class="queue-name">
                                             {{ $namaPeserta }}

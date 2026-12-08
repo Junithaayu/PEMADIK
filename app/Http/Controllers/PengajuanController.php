@@ -6,8 +6,8 @@ use App\Models\Pengajuan;
 use App\Models\PeriodePenerimaan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PengajuanController extends Controller
 {
@@ -16,7 +16,14 @@ class PengajuanController extends Controller
      */
     public function create()
     {
-        return view('peserta.pilih-tujuan');
+        $peserta = auth('peserta')->user();
+        $draft = Pengajuan::withoutGlobalScope('submitted')
+            ->where('id_peserta', $peserta->id_peserta)
+            ->where('status_pengajuan', Pengajuan::STATUS_DRAFT)
+            ->latest('id_pengajuan')
+            ->first();
+
+        return view('peserta.pilih-tujuan', compact('draft'));
     }
 
     /**
@@ -87,7 +94,7 @@ class PengajuanController extends Controller
         // Mengambil data peserta yang sedang login.
         $peserta = auth('peserta')->user();
 
-        if (!$peserta) {
+        if (! $peserta) {
             return redirect()->route('login');
         }
 
@@ -173,7 +180,14 @@ class PengajuanController extends Controller
             }
 
             // Menyimpan pengajuan magang.
-            $pengajuan = Pengajuan::create([
+            $draft = Pengajuan::withoutGlobalScope('submitted')
+                ->where('id_peserta', $pesertaTerkunci->id_peserta)
+                ->where('status_pengajuan', Pengajuan::STATUS_DRAFT)
+                ->lockForUpdate()
+                ->latest('id_pengajuan')
+                ->first();
+
+            $dataPengajuan = [
                 'id_peserta' => $pesertaTerkunci->id_peserta,
                 'id_periode' => $periodeTerkunci->id_periode,
                 'tujuan_magang' => 'UPT TIKP',
@@ -181,8 +195,15 @@ class PengajuanController extends Controller
                 'tanggal_mulai' => $tanggalMulai->toDateString(),
                 'tanggal_selesai' => $tanggalSelesai->toDateString(),
                 'tanggal_pengajuan' => now(),
-                'status_pengajuan' => 'Diajukan',
-            ]);
+                'status_pengajuan' => Pengajuan::STATUS_DRAFT,
+            ];
+
+            if ($draft) {
+                $draft->update($dataPengajuan);
+                $pengajuan = $draft;
+            } else {
+                $pengajuan = Pengajuan::create($dataPengajuan);
+            }
 
             return [
                 'status' => 'success',
@@ -211,6 +232,6 @@ class PengajuanController extends Controller
         // Jika pengajuan berhasil dibuat.
         return redirect()
             ->route('peserta.dokumen.index')
-            ->with('success', 'Pengajuan berhasil dibuat. Silakan lengkapi seluruh dokumen persyaratan.');
+            ->with('success', 'Draft pengajuan tersimpan. Silakan lengkapi seluruh dokumen persyaratan.');
     }
 }

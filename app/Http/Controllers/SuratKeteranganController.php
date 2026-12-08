@@ -7,7 +7,9 @@ use App\Models\Logbook;
 use App\Models\Pengajuan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -27,6 +29,7 @@ class SuratKeteranganController extends Controller
                 'laporanAkhir',
                 'sertifikatMagang',
                 'hasilSeleksi',
+                'penilaian',
             ])
             ->where('id_peserta', $peserta->id_peserta)
             ->latest('id_pengajuan')
@@ -38,9 +41,16 @@ class SuratKeteranganController extends Controller
                 ->with('error', 'Pengajuan magang belum tersedia.');
         }
 
+        $logbookFileTersedia = $pengajuan->logbook?->file_path
+            && Storage::disk('private')->exists($pengajuan->logbook->file_path);
+        $laporanFileTersedia = $pengajuan->laporanAkhir?->file_path
+            && Storage::disk('private')->exists($pengajuan->laporanAkhir->file_path);
+
         return view('peserta.surat-keterangan', compact(
             'peserta',
-            'pengajuan'
+            'pengajuan',
+            'logbookFileTersedia',
+            'laporanFileTersedia'
         ));
     }
 
@@ -54,13 +64,14 @@ class SuratKeteranganController extends Controller
         $pengajuan = $this->ambilPengajuanPeserta($peserta->id_peserta);
 
         if (! $pengajuan || $pengajuan->status_pengajuan !== 'Diterima') {
-            return back()->with(
-                'error',
-                'Logbook hanya dapat diunggah setelah peserta diterima.'
-            );
+            $message = 'Logbook hanya dapat diunggah setelah peserta diterima.';
+
+            return redirect()->route('peserta.surat-keterangan')
+                ->with('error', $message)
+                ->with('logbook_upload_error', $message);
         }
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'file' => [
                 'required',
                 'file',
@@ -70,15 +81,45 @@ class SuratKeteranganController extends Controller
         ], [
             'file.required' => 'Silakan pilih file logbook.',
             'file.mimes' => 'Logbook harus berformat PDF.',
-            'file.max' => 'Ukuran file Surat Keterangan tidak boleh lebih dari 5 MB.',
+            'file.max' => 'Ukuran file Logbook tidak boleh lebih dari 5 MB.',
         ]);
 
+        if ($validator->fails()) {
+            return redirect()->route('peserta.surat-keterangan')
+                ->withErrors($validator, 'logbook')
+                ->with('logbook_upload_error', $validator->errors()->first('file'));
+        }
+
+        $validated = $validator->validated();
         $file = $validated['file'];
 
-        $pathBaru = $file->store(
-            'logbook/'.$pengajuan->id_pengajuan,
-            'private'
-        );
+        try {
+            $pathBaru = $file->store(
+                'logbook/'.$pengajuan->id_pengajuan,
+                'private'
+            );
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menyimpan file logbook peserta.', [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'exception' => $exception,
+            ]);
+
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'logbook_upload_error',
+                'Logbook gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
+            );
+        }
+
+        if (! $pathBaru || ! Storage::disk('private')->exists($pathBaru)) {
+            if ($pathBaru) {
+                Storage::disk('private')->delete($pathBaru);
+            }
+
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'logbook_upload_error',
+                'Logbook gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
+            );
+        }
 
         $logbookLama = Logbook::where(
             'id_pengajuan',
@@ -87,23 +128,36 @@ class SuratKeteranganController extends Controller
 
         $pathLama = $logbookLama?->file_path;
 
-        Logbook::updateOrCreate(
-            ['id_pengajuan' => $pengajuan->id_pengajuan],
-            [
-                'nama_berkas' => $file->getClientOriginalName(),
-                'file_path' => $pathBaru,
-                'ukuran_berkas' => $file->getSize(),
-                'tanggal_unggah' => now(),
-            ]
-        );
+        try {
+            Logbook::updateOrCreate(
+                ['id_pengajuan' => $pengajuan->id_pengajuan],
+                [
+                    'nama_berkas' => $file->getClientOriginalName(),
+                    'file_path' => $pathBaru,
+                    'ukuran_berkas' => $file->getSize(),
+                    'tanggal_unggah' => now(),
+                ]
+            );
+        } catch (\Throwable $exception) {
+            Storage::disk('private')->delete($pathBaru);
+            Log::error('Gagal menyimpan metadata logbook peserta.', [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'exception' => $exception,
+            ]);
+
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'logbook_upload_error',
+                'Logbook gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
+            );
+        }
 
         if ($pathLama && $pathLama !== $pathBaru) {
             Storage::disk('private')->delete($pathLama);
         }
 
-        return back()->with(
-            'success',
-            'Logbook rekap kegiatan berhasil diunggah.'
+        return redirect()->route('peserta.surat-keterangan')->with(
+            'logbook_upload_success',
+            'Logbook berhasil diunggah.'
         );
     }
 
@@ -117,20 +171,23 @@ class SuratKeteranganController extends Controller
         $pengajuan = $this->ambilPengajuanPeserta($peserta->id_peserta);
 
         if (! $pengajuan || $pengajuan->status_pengajuan !== 'Diterima') {
-            return back()->with(
+            return redirect()->route('peserta.surat-keterangan')->with(
                 'error',
                 'Laporan akhir hanya dapat diunggah oleh peserta yang diterima.'
             );
         }
 
-        if ($pengajuan->laporanAkhir()->exists()) {
-            return back()->with(
+        if (
+            $pengajuan->laporanAkhir()->exists()
+            && ($pengajuan->penilaian()->exists() || $pengajuan->sertifikatMagang()->exists())
+        ) {
+            return redirect()->route('peserta.surat-keterangan')->with(
                 'error',
-                'Laporan akhir sudah berhasil dikirim dan sedang menunggu pemeriksaan Admin UPT TIKP.'
+                'Laporan akhir tidak dapat diganti setelah penilaian dilakukan atau sertifikat diterbitkan.'
             );
         }
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'file' => [
                 'required',
                 'file',
@@ -140,45 +197,81 @@ class SuratKeteranganController extends Controller
         ], [
             'file.required' => 'Silakan pilih file laporan akhir.',
             'file.mimes' => 'Laporan akhir harus berformat PDF.',
-            'file.max' => 'Ukuran file Surat Keterangan tidak boleh lebih dari 5 MB.',
+            'file.max' => 'Ukuran file Laporan Akhir tidak boleh lebih dari 5 MB.',
         ]);
 
+        if ($validator->fails()) {
+            return redirect()->route('peserta.surat-keterangan')
+                ->withErrors($validator, 'laporan')
+                ->with('laporan_upload_error', $validator->errors()->first('file'));
+        }
+
+        $validated = $validator->validated();
         $file = $validated['file'];
 
-        $pathBaru = $file->store(
-            'laporan-akhir/'.$pengajuan->id_pengajuan,
-            'private'
-        );
+        try {
+            $pathBaru = $file->store(
+                'laporan-akhir/'.$pengajuan->id_pengajuan,
+                'private'
+            );
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menyimpan file laporan akhir peserta.', [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'exception' => $exception,
+            ]);
 
-        if (! $pathBaru) {
-            return back()->with(
-                'error',
-                'Laporan akhir gagal dikirim karena file tidak dapat disimpan. Silakan coba kembali.'
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'laporan_upload_error',
+                'Laporan akhir gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
             );
         }
 
-        $laporan = LaporanAkhir::firstOrCreate(
-            ['id_pengajuan' => $pengajuan->id_pengajuan],
-            [
-                'nama_berkas' => $file->getClientOriginalName(),
-                'file_path' => $pathBaru,
-                'ukuran_berkas' => $file->getSize(),
-                'tanggal_unggah' => now(),
-            ]
-        );
+        if (! $pathBaru || ! Storage::disk('private')->exists($pathBaru)) {
+            if ($pathBaru) {
+                Storage::disk('private')->delete($pathBaru);
+            }
 
-        if (! $laporan->wasRecentlyCreated) {
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'laporan_upload_error',
+                'Laporan akhir gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
+            );
+        }
+
+        $laporanLama = $pengajuan->laporanAkhir;
+        $pathLama = $laporanLama?->file_path;
+
+        try {
+            LaporanAkhir::updateOrCreate(
+                ['id_pengajuan' => $pengajuan->id_pengajuan],
+                [
+                    'nama_berkas' => $file->getClientOriginalName(),
+                    'file_path' => $pathBaru,
+                    'ukuran_berkas' => $file->getSize(),
+                    'tanggal_unggah' => now(),
+                ]
+            );
+        } catch (\Throwable $exception) {
             Storage::disk('private')->delete($pathBaru);
+            Log::error('Gagal menyimpan metadata laporan akhir peserta.', [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'exception' => $exception,
+            ]);
 
-            return back()->with(
-                'error',
-                'Laporan akhir sudah berhasil dikirim dan sedang menunggu pemeriksaan Admin UPT TIKP.'
+            return redirect()->route('peserta.surat-keterangan')->with(
+                'laporan_upload_error',
+                'Laporan akhir gagal disimpan. File lama tetap tersedia; silakan coba kembali.'
             );
         }
 
-        return back()->with(
-            'success',
-            'Laporan akhir berhasil dikirim ke Admin UPT TIKP.'
+        if ($pathLama && $pathLama !== $pathBaru) {
+            Storage::disk('private')->delete($pathLama);
+        }
+
+        return redirect()->route('peserta.surat-keterangan')->with(
+            'laporan_upload_success',
+            $pathLama
+                ? 'Laporan akhir berhasil diganti dan dikirim ke Admin UPT TIKP.'
+                : 'Laporan akhir berhasil dikirim ke Admin UPT TIKP.'
         );
     }
 
@@ -250,7 +343,10 @@ class SuratKeteranganController extends Controller
         $namaBerkas = $dokumen->nama_berkas
             ?? basename($dokumen->file_path);
 
-        if ($jenis === 'sertifikat' && $request->boolean('preview')) {
+        if (
+            in_array($jenis, ['logbook', 'laporan-akhir', 'sertifikat'], true)
+            && $request->boolean('preview')
+        ) {
             return $disk->response(
                 $dokumen->file_path,
                 $namaBerkas,

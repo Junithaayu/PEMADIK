@@ -672,6 +672,7 @@
             color: var(--blue2);
             font-size: 10px;
             font-weight: 800;
+            cursor: pointer;
         }
 
         .candidate-name {
@@ -1244,6 +1245,7 @@
                                         ->take(2)
                                         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
                                         ->implode('');
+                                    $fotoUrl = $peserta?->foto_profil_url;
 
                                     $jenjangRaw = strtoupper((string) ($peserta->jenjang_pendidikan ?? ''));
                                     $jenjangLabel = match ($jenjangRaw) {
@@ -1264,9 +1266,26 @@
 
                                     <td>
                                         <div class="candidate">
-                                            <div class="candidate-avatar">{{ $inisialPeserta ?: 'P' }}</div>
+                                            <a
+                                                class="candidate-avatar"
+                                                href="{{ route('admin-upt.riwayat.profil', ['id' => $pengajuan->id_pengajuan, 'from' => 'wawancara']) }}"
+                                                aria-label="Buka profil peserta {{ $nama }}"
+                                            >
+                                                @if ($fotoUrl)
+                                                    <img src="{{ $fotoUrl }}" alt=""
+                                                         style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                @endif
+                                                <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                                    {{ $inisialPeserta ?: 'P' }}
+                                                </span>
+                                            </a>
                                             <div>
-                                                <div class="candidate-name">{{ $nama }}</div>
+                                                <div class="candidate-name">
+                                                    <a href="{{ route('admin-upt.riwayat.profil', ['id' => $pengajuan->id_pengajuan, 'from' => 'wawancara']) }}">
+                                                        {{ $nama }}
+                                                    </a>
+                                                </div>
                                                 <div class="candidate-institution">
                                                     {{ $peserta->nama_instansi ?? '-' }}
                                                 </div>

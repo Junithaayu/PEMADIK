@@ -356,7 +356,10 @@ class AdminUptSertifikatController extends Controller
                     tanggalTerbit: Carbon::parse($validated['tanggal_terbit'])
                         ->locale('id')
                         ->translatedFormat('d F Y'),
-                    urlSertifikat: route('peserta.surat-keterangan')
+                    urlSuratPenerimaan: route(
+                        'peserta.surat-penerimaan.file',
+                        $pengajuan->id_pengajuan
+                    )
                 ));
 
             $berhasil = true;

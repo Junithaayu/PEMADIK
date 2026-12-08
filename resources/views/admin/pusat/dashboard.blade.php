@@ -1402,6 +1402,7 @@
                                         ->take(2)
                                         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
                                         ->implode('');
+                                    $fotoUrl = $item->peserta?->foto_profil_url;
 
                                     $jenjangPeserta = $item->peserta->jenjang_pendidikan ?? null;
                                     $jenjangTampil = $jenjangPeserta
@@ -1411,7 +1412,16 @@
 
                                 <div class="queue-item">
 
-                                    <div class="queue-avatar">{{ $inisialPeserta }}</div>
+                                    <div class="queue-avatar">
+                                        @if ($fotoUrl)
+                                            <img src="{{ $fotoUrl }}" alt=""
+                                                 style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                        @endif
+                                        <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                            {{ $inisialPeserta }}
+                                        </span>
+                                    </div>
 
                                     <div class="queue-info">
                                         <div class="queue-name">{{ $namaPeserta }}</div>

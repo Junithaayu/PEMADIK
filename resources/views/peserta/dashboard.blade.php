@@ -1443,6 +1443,7 @@
 
     // -1 = belum ada pengajuan sama sekali
     $stepIndex = match ($status) {
+        'Draft' => 0,
         'Diajukan' => 0,
         'Terverifikasi' => 1,
         'Wawancara' => 2,
@@ -1451,6 +1452,7 @@
     };
 
     $judulTahap = match ($status) {
+        'Draft' => 'Draft Pengajuan',
         'Diajukan' => $sudahDikirim ? 'Sedang Menunggu Seleksi Dokumen' : 'Lengkapi Dokumen',
         'Terverifikasi' => $jadwalWawancaraAktif
             ? 'Jadwal Wawancara Telah Ditentukan'
@@ -1468,6 +1470,7 @@
     };
 
     $nomorTahap = match ($status) {
+        'Draft' => 2,
         'Diajukan' => $sudahDikirim ? 3 : 2,
         'Terverifikasi', 'Wawancara' => 4,
         'Diterima' => $hasilSeleksiSudahKeluar ? 5 : 4,
@@ -1504,12 +1507,7 @@
         <nav class="nav" aria-label="Menu utama">
             <a href="{{ $urlBeranda }}" class="nav-link active" aria-current="page">{!! $svg('home') !!} Beranda</a>
 
-            {{-- Sebelum ada pengajuan, menu Dokumen Magang diredupkan (sesuai desain Figma) --}}
-            @if ($stepIndex < 0)
-                <span class="nav-link is-disabled" aria-disabled="true" title="Pilih tujuan magang terlebih dahulu">{!! $svg('doc') !!} Dokumen Magang</span>
-            @else
-                <a href="{{ $urlDokumen }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
-            @endif
+            <a href="{{ $urlDokumen }}" class="nav-link">{!! $svg('doc') !!} Dokumen Magang</a>
 
             <a href="{{ route('peserta.surat-keterangan') }}" class="nav-link">{!! $svg('badge') !!} Surat Keterangan</a>
             <a href="{{ route('peserta.profil') }}" class="nav-link">{!! $svg('user') !!} Profil</a>
@@ -1702,6 +1700,17 @@
                     </div>
 
                     {{-- Diajukan --}}
+                    @if ($status === 'Draft')
+                        <div class="notice">
+                            <strong>Status Draft</strong> — data pengajuan Anda tersimpan dan belum dikirim ke admin.
+                            Anda dapat melanjutkan mengunggah dokumen atau mengubah data pengajuan.
+                            <br>
+                            <a href="{{ $urlDokumen }}" style="color:#0a56d6;font-weight:600;">Lanjutkan draft &amp; unggah dokumen &rarr;</a>
+                            &nbsp;|&nbsp;
+                            <a href="{{ $urlTujuan }}" style="color:#0a56d6;font-weight:600;">Edit data pengajuan</a>
+                        </div>
+                    @endif
+
                     @if ($status === 'Diajukan')
                         <div class="notice">
                             @if ($sudahDikirim)

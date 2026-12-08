@@ -560,6 +560,30 @@
             color: var(--blue2);
         }
 
+        .document-box.uploaded .document-state {
+            color: #15803d;
+        }
+
+        .btn-uploaded {
+            color: #166534;
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+
+        .btn-uploaded:disabled {
+            opacity: 1;
+            cursor: default;
+        }
+
+        .document-box.unavailable {
+            background: #fff7ed;
+            border-color: #fed7aa;
+        }
+
+        .document-box.unavailable .document-state {
+            color: #c2410c;
+        }
+
         .document-icon svg {
             width: 18px;
             height: 18px;
@@ -577,6 +601,7 @@
             line-height: 1.6;
             margin-top: 4px;
             max-width: 300px;
+            overflow-wrap: anywhere;
         }
 
         .requirement {
@@ -689,6 +714,81 @@
             justify-content: center;
             text-align: center;
             margin-bottom: 12px;
+            cursor: pointer;
+        }
+
+        .upload-drop[hidden] {
+            display: none;
+        }
+
+        .selected-file-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 145px;
+            margin-bottom: 12px;
+            padding: 20px;
+            border: 1.5px dashed #bfdbfe;
+            border-radius: 10px;
+            background: #eff6ff;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .selected-file-card[hidden] {
+            display: none;
+        }
+
+        .selected-file-card:focus-visible {
+            outline: 2px solid var(--blue2);
+            outline-offset: 2px;
+        }
+
+        .selected-file-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            margin-bottom: 10px;
+            border-radius: 50%;
+            background: #fff;
+            color: var(--blue2);
+        }
+
+        .selected-file-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .selected-file-name {
+            max-width: 100%;
+            color: var(--text);
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+
+        .selected-file-meta {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .selected-file-card .btn {
+            margin-top: 12px;
+        }
+
+        .upload-drop.drag-over,
+        .selected-file-card.drag-over {
+            background: #eef5ff;
+            border-color: var(--blue2);
+        }
+
+        .upload-drop[aria-disabled="true"] {
+            cursor: not-allowed;
         }
 
         .upload-drop svg {
@@ -715,6 +815,34 @@
             font-size: 11px;
             margin-top: 8px;
             overflow-wrap: anywhere;
+        }
+
+        .upload-drop .btn {
+            margin-top: 12px;
+        }
+
+        .file-name.error {
+            color: #b91c1c;
+        }
+
+        .upload-feedback {
+            margin-top: 10px;
+            padding: 9px 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .upload-feedback.success {
+            color: #166534;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+        }
+
+        .upload-feedback.error {
+            color: #b91c1c;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
         }
 
         .upload-actions {
@@ -810,6 +938,10 @@
             color: var(--muted);
             margin-top: 6px;
             overflow-wrap: anywhere;
+        }
+
+        .document-box.available.uploaded > .btn {
+            margin-top: 15px;
         }
 
         .optional-label {
@@ -1010,15 +1142,20 @@
     $logbook = $pengajuan->logbook;
     $laporan = $pengajuan->laporanAkhir;
     $sertifikat = $pengajuan->sertifikatMagang;
+    $logbookFileTersedia = (bool) ($logbookFileTersedia ?? false);
+    $laporanFileTersedia = (bool) ($laporanFileTersedia ?? false);
 
     $jumlahDokumen = collect([
         $surat,
-        $logbook,
-        $laporan,
+        $logbookFileTersedia ? $logbook : null,
+        $laporanFileTersedia ? $laporan : null,
         $sertifikat,
     ])->filter()->count();
 
     $bolehUploadLaporan = $statusDiterima;
+    $bolehGantiLaporan = $bolehUploadLaporan
+        && ! $pengajuan->penilaian
+        && ! $sertifikat;
 
     $formatUkuran = function ($ukuran) {
         if (!$ukuran) {
@@ -1027,7 +1164,7 @@
 
         return $ukuran >= 1048576
             ? number_format($ukuran / 1048576, 2) . ' MB'
-            : number_format($ukuran / 1024, 0) . ' KB';
+            : number_format($ukuran / 1024, 2) . ' KB';
     };
 @endphp
 
@@ -1259,48 +1396,6 @@
                         Ukuran file maksimal 5 MB.
                     </p>
 
-                    @if ($logbook && $logbook->file_path)
-                        <div class="document-box available" id="logbookUploadArea"
-                             @if ($statusDiterima) role="button" tabindex="0" aria-controls="logbookFile" aria-label="Pilih file logbook" @else aria-disabled="true" @endif>
-                            <div class="document-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M5 12l4 4L19 6"></path>
-                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                                </svg>
-                            </div>
-                            <div class="document-state">Logbook Sudah Diunggah</div>
-                            <div class="document-hint">
-                                {{ $logbook->nama_berkas }}<br>
-                                {{ $logbook->tanggal_unggah
-                                    ? $logbook->tanggal_unggah->locale('id')->translatedFormat('d F Y, H:i') . ' WIB'
-                                    : '-' }}
-                            </div>
-                            <div class="file-meta">
-                                Ukuran: {{ $formatUkuran($logbook->ukuran_berkas) }}
-                            </div>
-                        </div>
-                    @else
-                        <div class="document-box" id="logbookUploadArea"
-                             @if ($statusDiterima) role="button" tabindex="0" aria-controls="logbookFile" aria-label="Pilih file logbook" @else aria-disabled="true" @endif>
-                            <div class="document-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                    <path d="m7 10 5 5 5-5M12 15V3"></path>
-                                </svg>
-                            </div>
-                            <div class="document-state">Unggah Logbook</div>
-                            <div class="document-hint">
-                                @if ($statusDiterima)
-                                    Silakan unggah rekap logbook kegiatan magang Anda.
-                                @else
-                                    Logbook dapat diunggah setelah peserta diterima oleh UPT TIKP.
-                                @endif
-                            </div>
-                        </div>
-                    @endif
-
                     <div class="requirement">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1316,43 +1411,128 @@
                         </div>
                     </div>
 
-                    <div class="panel-footer">
-                        <span class="footer-note">Opsional, tidak wajib</span>
-
-                        @if ($logbook && $logbook->file_path)
-                            <a href="{{ route('peserta.surat-keterangan.lihat', 'logbook') }}"
-                               class="btn">
-                                Lihat Logbook
-                            </a>
-                        @endif
-                    </div>
-
-                    @if ($statusDiterima)
-                        <form action="{{ route('peserta.surat-keterangan.logbook') }}"
-                              method="POST" enctype="multipart/form-data">
-                            @csrf
-
-                            <input
-                                type="file"
-                                name="file"
-                                id="logbookFile"
-                                class="upload-input"
-                                accept=".pdf,application/pdf"
-                            >
-
-                            <div class="upload-actions">
-                                <button type="button" class="btn btn-primary"
-                                        onclick="document.getElementById('logbookFile').click()">
-                                    Pilih / Ganti Logbook
-                                </button>
-                                <button type="submit" class="btn btn-primary"
-                                        id="submitLogbook" style="display:none;">
-                                    Simpan Logbook
-                                </button>
+                    @if ($logbookFileTersedia)
+                        <div class="document-box available uploaded">
+                            <div class="document-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <path d="M14 2v6h6M8 13h8M8 17h5"></path>
+                                </svg>
                             </div>
+                            <div class="document-state">Logbook Berhasil Diunggah</div>
+                            <div class="document-hint">
+                                <strong>{{ $logbook->nama_berkas }}</strong><br>
+                                Tanggal unggah:
+                                {{ $logbook->tanggal_unggah
+                                    ? $logbook->tanggal_unggah->locale('id')->translatedFormat('d F Y, H:i') . ' WIB'
+                                    : '-' }}
+                            </div>
+                            <div class="file-meta">
+                                Ukuran: {{ $formatUkuran($logbook->ukuran_berkas) }}
+                            </div>
+                            <a href="{{ route('peserta.surat-keterangan.lihat', 'logbook') }}?preview=1"
+                               class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                                Lihat Berkas
+                            </a>
+                        </div>
+                        @if (session('logbook_upload_success'))
+                            <div class="upload-feedback success" role="status">
+                                {{ session('logbook_upload_success') }}
+                            </div>
+                        @endif
+                        <div class="panel-footer upload-panel-footer">
+                            <button type="button" class="btn btn-uploaded" disabled>Terunggah ✓</button>
+                        </div>
+                    @else
+                        @if ($logbook)
+                            <div class="document-box unavailable">
+                                <div class="document-icon">{!! $svg('doc') !!}</div>
+                                <div class="document-state">File Tidak Tersedia</div>
+                                <div class="document-hint">
+                                    {{ $logbook->nama_berkas }}<br>
+                                    Data unggahan ada, tetapi file tidak ditemukan di penyimpanan.
+                                </div>
+                            </div>
+                        @endif
 
-                            <div class="file-name" id="logbookFileName"></div>
-                        </form>
+                        @if ($statusDiterima)
+                            <form id="logbookForm"
+                                  action="{{ route('peserta.surat-keterangan.logbook') }}"
+                                  method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <input
+                                    type="file"
+                                    name="file"
+                                    id="logbookFile"
+                                    class="upload-input"
+                                    accept=".pdf,application/pdf"
+                                    required
+                                >
+                                <div class="upload-drop" id="logbookUploadArea"
+                                     role="group" aria-label="Area unggah logbook"
+                                     aria-controls="logbookFile">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <path d="m7 10 5 5 5-5M12 15V3"></path>
+                                    </svg>
+                                    <strong>Seret berkas ke sini atau pilih berkas</strong>
+                                    <p>Format PDF · Maksimal 5 MB</p>
+                                    <button type="button" class="btn btn-primary"
+                                            onclick="document.getElementById('logbookFile').click()">
+                                        Pilih Berkas
+                                    </button>
+                                    <div class="file-name" id="logbookFileName" aria-live="polite"></div>
+                                </div>
+                                <div class="selected-file-card" id="logbookSelectedFileCard"
+                                     role="group" tabindex="0"
+                                     aria-label="Berkas Logbook dipilih. Klik atau tekan Enter untuk mengganti file."
+                                     aria-controls="logbookFile" hidden>
+                                    <div class="selected-file-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
+                                        </svg>
+                                    </div>
+                                    <strong class="selected-file-name" id="logbookSelectedFileName"
+                                            aria-live="polite"></strong>
+                                    <p class="selected-file-meta" id="logbookSelectedFileMeta"></p>
+                                    <a class="btn btn-primary" id="logbookPreviewSelected"
+                                       target="_blank" rel="noopener noreferrer"
+                                       aria-disabled="true" tabindex="-1">Lihat Berkas</a>
+                                </div>
+                                @if (session('logbook_upload_error'))
+                                    <div class="upload-feedback error" id="logbookUploadError" role="alert">
+                                        {{ session('logbook_upload_error') }}
+                                    </div>
+                                @elseif ($errors->hasBag('logbook') && $errors->getBag('logbook')->has('file'))
+                                    <div class="upload-feedback error" id="logbookUploadError" role="alert">
+                                        {{ $errors->getBag('logbook')->first('file') }}
+                                    </div>
+                                @endif
+                                <div class="panel-footer upload-panel-footer">
+                                    <button type="submit" class="btn btn-primary"
+                                            id="submitLogbook" disabled>
+                                        Unggah Logbook
+                                    </button>
+                                </div>
+                            </form>
+                        @else
+                            <div class="upload-drop" aria-disabled="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <path d="m7 10 5 5 5-5M12 15V3"></path>
+                                </svg>
+                                <strong>Seret berkas ke sini atau pilih berkas</strong>
+                                <p>Format PDF · Maksimal 5 MB. Unggah tersedia setelah peserta diterima.</p>
+                                <button type="button" class="btn btn-primary" disabled>Pilih Berkas</button>
+                            </div>
+                            <div class="panel-footer upload-panel-footer">
+                                <button type="button" class="btn btn-primary" disabled>Unggah Logbook</button>
+                            </div>
+                        @endif
                     @endif
                 </section>
             </div>
@@ -1378,19 +1558,19 @@
                     agar UPT TIKP dapat menerbitkan sertifikat. Ukuran file maksimal 5 MB.
                 </p>
 
-                @if ($laporan && $laporan->file_path)
-                    <div class="document-box available">
+                @if ($laporanFileTersedia)
+                    <div class="document-box available uploaded">
                         <div class="document-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M5 12l4 4L19 6"></path>
-                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <path d="M14 2v6h6M8 13h8M8 17h5"></path>
                             </svg>
                         </div>
-                        <div class="document-state">Laporan Berhasil Dikirim</div>
+                        <div class="document-state">Dokumen Berhasil Diunggah</div>
                         <div class="document-hint">
-                            {{ $laporan->nama_berkas }}<br>
-                            Menunggu pemeriksaan Admin UPT TIKP<br>
+                            <strong>{{ $laporan->nama_berkas }}</strong><br>
+                            Tanggal unggah:
                             {{ $laporan->tanggal_unggah
                                 ? $laporan->tanggal_unggah->locale('id')->translatedFormat('d F Y, H:i') . ' WIB'
                                 : '-' }}
@@ -1398,25 +1578,24 @@
                         <div class="file-meta">
                             Ukuran: {{ $formatUkuran($laporan->ukuran_berkas) }}
                         </div>
+                        <a href="{{ route('peserta.surat-keterangan.lihat', 'laporan-akhir') }}?preview=1"
+                           class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                            Lihat Berkas
+                        </a>
                     </div>
-                @else
-                    <div class="upload-drop" id="laporanUploadArea"
-                         @if ($bolehUploadLaporan) role="button" tabindex="0" aria-controls="laporanFile" aria-label="Pilih file laporan akhir" @else aria-disabled="true" @endif>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <path d="m7 10 5 5 5-5M12 15V3"></path>
-                        </svg>
-                        <strong>
-                            {{ $bolehUploadLaporan ? 'Silakan Unggah Laporan Akhir' : 'Belum Dapat Diunggah' }}
-                        </strong>
-                        <p>
-                            @if (!$statusDiterima)
-                                Laporan akhir dapat diunggah setelah peserta dinyatakan diterima.
-                            @else
-                                Pilih file PDF laporan akhir dari perangkat Anda.
-                            @endif
-                        </p>
+                    @if (session('laporan_upload_success'))
+                        <div class="upload-feedback success" role="status">
+                            {{ session('laporan_upload_success') }}
+                        </div>
+                    @endif
+                @elseif ($laporan)
+                    <div class="document-box unavailable">
+                        <div class="document-icon">{!! $svg('doc') !!}</div>
+                        <div class="document-state">File Tidak Tersedia</div>
+                        <div class="document-hint">
+                            {{ $laporan->nama_berkas }}<br>
+                            Data unggahan ada, tetapi file tidak ditemukan di penyimpanan.
+                        </div>
                     </div>
                 @endif
 
@@ -1429,13 +1608,12 @@
                     <div>
                         <strong>KETENTUAN UNGGAH</strong>
                         <p>
-                            Laporan akhir diunggah satu kali dalam format PDF.
-                            UPT TIKP dapat menilai laporan Anda sebelum menerbitkan sertifikat.
+                            Pastikan laporan akhir sudah lengkap sebelum dikirim untuk diperiksa Admin UPT TIKP.
                         </p>
                     </div>
                 </div>
 
-                @if (!$laporan)
+                @if (!$laporanFileTersedia && (!$laporan || $bolehGantiLaporan))
                     <form id="laporanAkhirForm"
                           action="{{ route('peserta.surat-keterangan.laporan') }}"
                           method="POST" enctype="multipart/form-data">
@@ -1451,30 +1629,71 @@
                             required
                         >
 
-                        <div class="upload-actions">
-                            <button type="button" class="btn btn-primary" id="pilihLaporan" @disabled(!$bolehUploadLaporan) onclick="document.getElementById('laporanFile').click()">
-                                Pilih Laporan
+                        <div class="upload-drop" id="laporanUploadArea"
+                             role="group" aria-label="Area unggah laporan akhir"
+                             aria-controls="laporanFile" @if (!$bolehUploadLaporan) aria-disabled="true" @endif>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <path d="m7 10 5 5 5-5M12 15V3"></path>
+                            </svg>
+                            <strong>Seret berkas ke sini atau pilih berkas</strong>
+                            <p>
+                                Format PDF · Maksimal 5 MB.
+                                @if (!$bolehUploadLaporan)
+                                    Unggah tersedia setelah peserta diterima.
+                                @endif
+                            </p>
+                            <button type="button" class="btn btn-primary" id="pilihLaporan"
+                                    @disabled(!$bolehUploadLaporan)
+                                    onclick="document.getElementById('laporanFile').click()">
+                                Pilih Berkas
                             </button>
+                            <div class="file-name" id="laporanFileName" aria-live="polite"></div>
+                        </div>
+                        <div class="selected-file-card" id="laporanSelectedFileCard"
+                             role="group" tabindex="0"
+                             aria-label="Berkas Laporan Akhir dipilih. Klik atau tekan Enter untuk mengganti file."
+                             aria-controls="laporanFile" hidden>
+                            <div class="selected-file-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
+                                </svg>
+                            </div>
+                            <strong class="selected-file-name" id="laporanSelectedFileName"
+                                    aria-live="polite"></strong>
+                            <p class="selected-file-meta" id="laporanSelectedFileMeta"></p>
+                            <a class="btn btn-primary" id="laporanPreviewSelected"
+                               target="_blank" rel="noopener noreferrer"
+                               aria-disabled="true" tabindex="-1">Lihat Berkas</a>
                         </div>
 
-                        <div class="file-name" id="laporanFileName"></div>
+                        @if (session('laporan_upload_error'))
+                            <div class="upload-feedback error" id="laporanUploadError" role="alert">
+                                {{ session('laporan_upload_error') }}
+                            </div>
+                        @elseif ($errors->hasBag('laporan') && $errors->getBag('laporan')->has('file'))
+                            <div class="upload-feedback error" id="laporanUploadError" role="alert">
+                                {{ $errors->getBag('laporan')->first('file') }}
+                            </div>
+                        @endif
 
-                        <div class="upload-actions">
-                            <button type="submit" class="btn btn-primary"
-                                    id="submitLaporan" disabled>
-                                Kirim
+                        <div class="panel-footer upload-panel-footer">
+                            <button type="submit" class="btn btn-primary" id="submitLaporan" disabled>
+                                Unggah Laporan Akhir
                             </button>
                         </div>
                     </form>
                 @endif
 
-                @if ($laporan && $laporan->file_path)
-                    <div class="panel-footer">
-                        <span class="footer-note">Menunggu pemeriksaan Admin UPT TIKP</span>
-                        <a href="{{ route('peserta.surat-keterangan.lihat', 'laporan-akhir') }}"
-                           class="btn">
-                            Unduh Laporan
-                        </a>
+                @if ($laporanFileTersedia)
+                    <div class="panel-footer upload-panel-footer">
+                        <button type="button" class="btn btn-uploaded" disabled>Terunggah ✓</button>
+                    </div>
+                @elseif ($laporan && !$bolehGantiLaporan)
+                    <div class="panel-footer upload-panel-footer">
+                        <button type="button" class="btn btn-primary" disabled>Unggah Laporan Akhir</button>
                     </div>
                 @endif
             </section>
@@ -1542,9 +1761,18 @@
                         <div class="detail-line">
                             <small>Nilai akhir</small>
                             <strong>
-                                {{ $pengajuan->penilaian ? 'Penilaian tersedia' : 'Menunggu penilaian UPT TIKP' }}
+                                {{ $pengajuan->penilaian
+                                    ? number_format((float) $pengajuan->penilaian->nilai_akhir, 2, ',', '.')
+                                    : 'Menunggu penilaian UPT TIKP' }}
                             </strong>
                         </div>
+
+                        @if ($pengajuan->penilaian?->predikat)
+                            <div class="detail-line">
+                                <small>Predikat</small>
+                                <strong>{{ $pengajuan->penilaian->predikat }}</strong>
+                            </div>
+                        @endif
 
                         <div class="detail-line">
                             <small>Nomor sertifikat</small>
@@ -1655,36 +1883,64 @@
             if (event.target.closest('button, a, input, select, textarea')) return;
             input.click();
         });
+    }
 
-        area.addEventListener('keydown', function (event) {
-            if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+    function aktifkanSeretBerkas(areaId, inputId) {
+        const area = document.getElementById(areaId);
+        const input = document.getElementById(inputId);
+
+        if (!area || !input || input.disabled) return;
+
+        area.addEventListener('dragover', function (event) {
             event.preventDefault();
-            input.click();
+            area.classList.add('drag-over');
+        });
+
+        area.addEventListener('dragleave', function () {
+            area.classList.remove('drag-over');
+        });
+
+        area.addEventListener('drop', function (event) {
+            event.preventDefault();
+            area.classList.remove('drag-over');
+
+            const droppedFiles = event.dataTransfer.files;
+            if (!droppedFiles.length) return;
+
+            const transfer = new DataTransfer();
+            transfer.items.add(droppedFiles[0]);
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
         });
     }
 
     hubungkanAreaUnggah('logbookUploadArea', 'logbookFile');
     hubungkanAreaUnggah('laporanUploadArea', 'laporanFile');
+    aktifkanSeretBerkas('logbookUploadArea', 'logbookFile');
+    aktifkanSeretBerkas('laporanUploadArea', 'laporanFile');
 
     function aturInputFile(inputId, nameId, submitId) {
         const input = document.getElementById(inputId);
         const name = document.getElementById(nameId);
         const submit = document.getElementById(submitId);
-        const isReport = inputId === 'laporanFile';
+        const error = document.getElementById(inputId.replace('File', 'UploadError'));
         const maxSizeBytes = 5 * 1024 * 1024;
-        const sizeError = 'Ukuran file Surat Keterangan tidak boleh lebih dari 5 MB.';
+        const sizeError = 'Ukuran file melebihi batas maksimal 5 MB.';
 
         if (!input || !name || !submit) return;
 
         input.addEventListener('change', function () {
+            if (error) error.hidden = true;
+            name.classList.remove('error');
+
             if (this.files.length > 0) {
                 const file = this.files[0];
-                const isPdf = /\.pdf$/i.test(file.name)
-                    && (!file.type || file.type === 'application/pdf');
+                const isPdf = /\.pdf$/i.test(file.name);
 
-                if (isReport && !isPdf) {
+                if (!isPdf) {
                     this.value = '';
-                    name.textContent = 'Laporan akhir harus berformat PDF.';
+                    name.textContent = 'Berkas harus berformat PDF.';
+                    name.classList.add('error');
                     submit.disabled = true;
                     return;
                 }
@@ -1692,33 +1948,125 @@
                 if (file.size > maxSizeBytes) {
                     this.value = '';
                     name.textContent = sizeError;
-                    if (isReport) {
-                        submit.disabled = true;
-                    } else {
-                        submit.style.display = 'none';
-                    }
+                    name.classList.add('error');
+                    submit.disabled = true;
                     return;
                 }
 
                 name.textContent = 'File dipilih: ' + file.name;
-                if (isReport) {
-                    submit.disabled = false;
-                } else {
-                    submit.style.display = 'inline-flex';
-                }
+                submit.disabled = false;
             } else {
                 name.textContent = '';
-                if (isReport) {
-                    submit.disabled = true;
-                } else {
-                    submit.style.display = 'none';
-                }
+                submit.disabled = true;
             }
         });
     }
 
     aturInputFile('logbookFile', 'logbookFileName', 'submitLogbook');
     aturInputFile('laporanFile', 'laporanFileName', 'submitLaporan');
+
+    function siapkanPratinjauFile(inputId, uploadAreaId, selectedCardId, selectedNameId,
+        selectedMetaId, previewLinkId, fileNameId, submitId, statusText) {
+        const input = document.getElementById(inputId);
+        const uploadArea = document.getElementById(uploadAreaId);
+        const selectedCard = document.getElementById(selectedCardId);
+        const selectedName = document.getElementById(selectedNameId);
+        const selectedMeta = document.getElementById(selectedMetaId);
+        const previewLink = document.getElementById(previewLinkId);
+        const fileName = document.getElementById(fileNameId);
+        const submit = document.getElementById(submitId);
+
+        if (!input || !uploadArea || !selectedCard || !selectedName ||
+            !selectedMeta || !previewLink || !fileName || !submit) return;
+
+        let previewUrl = null;
+
+        function clearPreview() {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
+            }
+
+            previewLink.removeAttribute('href');
+            previewLink.setAttribute('aria-disabled', 'true');
+            previewLink.tabIndex = -1;
+        }
+
+        input.addEventListener('change', function () {
+            const file = input.files && input.files[0];
+
+            if (!file || submit.disabled) {
+                selectedCard.hidden = true;
+                uploadArea.hidden = false;
+                clearPreview();
+                return;
+            }
+
+            clearPreview();
+            previewUrl = URL.createObjectURL(file);
+            previewLink.href = previewUrl;
+            previewLink.removeAttribute('aria-disabled');
+            previewLink.removeAttribute('tabindex');
+
+            selectedName.textContent = file.name;
+            selectedMeta.textContent = statusText + ' · ' +
+                (file.size / (1024 * 1024)).toLocaleString('id-ID', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                }) + ' MB · PDF';
+            fileName.textContent = '';
+            selectedCard.hidden = false;
+            uploadArea.hidden = true;
+        });
+
+        selectedCard.addEventListener('click', function (event) {
+            if (event.target.closest('a, button')) return;
+            input.click();
+        });
+
+        selectedCard.addEventListener('keydown', function (event) {
+            if (
+                event.target === selectedCard &&
+                (event.key === 'Enter' || event.key === ' ')
+            ) {
+                event.preventDefault();
+                input.click();
+            }
+        });
+    }
+
+    siapkanPratinjauFile(
+        'logbookFile',
+        'logbookUploadArea',
+        'logbookSelectedFileCard',
+        'logbookSelectedFileName',
+        'logbookSelectedFileMeta',
+        'logbookPreviewSelected',
+        'logbookFileName',
+        'submitLogbook',
+        'File dipilih'
+    );
+    siapkanPratinjauFile(
+        'laporanFile',
+        'laporanUploadArea',
+        'laporanSelectedFileCard',
+        'laporanSelectedFileName',
+        'laporanSelectedFileMeta',
+        'laporanPreviewSelected',
+        'laporanFileName',
+        'submitLaporan',
+        'File siap diunggah'
+    );
+    aktifkanSeretBerkas('logbookSelectedFileCard', 'logbookFile');
+    aktifkanSeretBerkas('laporanSelectedFileCard', 'laporanFile');
+
+    const logbookForm = document.getElementById('logbookForm');
+    const submitLogbook = document.getElementById('submitLogbook');
+    if (logbookForm && submitLogbook) {
+        logbookForm.addEventListener('submit', function () {
+            submitLogbook.disabled = true;
+        });
+    }
 
     const laporanForm = document.getElementById('laporanAkhirForm');
     const submitLaporan = document.getElementById('submitLaporan');

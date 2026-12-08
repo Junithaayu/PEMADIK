@@ -189,6 +189,40 @@ class AdminPusatRiwayatTest extends TestCase
             ->assertDontSee('UPT Ditolak Seleksi');
     }
 
+    public function test_history_summarizes_verification_notes_without_changing_stored_rejection_reasons(): void
+    {
+        $this->authenticateAdminPusat();
+        $this->seedApplications();
+
+        $catatanLengkap = 'Berkas administrasi lengkap dan valid. Surat pengantar dan proposal sesuai ketentuan durasi magang di UPT TIKP. Direkomendasikan untuk tahap wawancara teknis di unit.';
+        $alasanPenolakan = 'Dokumen Tidak Lengkap. Data Tidak Sesuai. Mohon perbaiki data sesuai dokumen resmi yang dilampirkan sebelum mendaftar kembali.';
+
+        DB::table('pengajuan')->where('id_pengajuan', 102)->update([
+            'catatan_verifikasi' => $catatanLengkap,
+        ]);
+        DB::table('pengajuan')->where('id_pengajuan', 103)->update([
+            'catatan_verifikasi' => $alasanPenolakan,
+        ]);
+
+        $response = $this->get(route('admin-pusat.riwayat'))
+            ->assertOk()
+            ->assertSeeText('Berkas Lengkap & Valid')
+            ->assertSeeText('Dokumen Tidak Lengkap. Data Tidak Sesuai.')
+            ->assertSee('title="'.$catatanLengkap.'"', false)
+            ->assertSee('title="'.$alasanPenolakan.'"', false)
+            ->assertDontSeeText($catatanLengkap)
+            ->assertDontSeeText($alasanPenolakan);
+
+        $this->assertSame(
+            $catatanLengkap,
+            DB::table('pengajuan')->where('id_pengajuan', 102)->value('catatan_verifikasi')
+        );
+        $this->assertSame(
+            $alasanPenolakan,
+            DB::table('pengajuan')->where('id_pengajuan', 103)->value('catatan_verifikasi')
+        );
+    }
+
     private function authenticateAdminPusat(): void
     {
         $admin = new Petugas;

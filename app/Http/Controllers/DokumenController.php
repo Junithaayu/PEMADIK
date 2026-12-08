@@ -18,22 +18,23 @@ class DokumenController extends Controller
         'Transkrip Nilai / Rapor',
     ];
 
-    /**
-     * Lokasi penanda bahwa pengajuan sudah dikirim.
-     * Penanda disimpan pada private storage, bukan database.
-     */
     private function pathPenandaPengiriman(int $idPengajuan): string
     {
         return "status-pengajuan/{$idPengajuan}/terkirim.flag";
     }
 
-    /**
-     * Memeriksa apakah pengajuan sudah dikirim.
-     */
-    private function pengajuanSudahDikirim(int $idPengajuan): bool
+    private function pengajuanSudahDikirim(Pengajuan $pengajuan): bool
     {
+        if ($pengajuan->status_pengajuan === Pengajuan::STATUS_DRAFT) {
+            return false;
+        }
+
+        if (! in_array($pengajuan->status_pengajuan, ['Diajukan', null], true)) {
+            return true;
+        }
+
         return Storage::disk('private')->exists(
-            $this->pathPenandaPengiriman($idPengajuan)
+            $this->pathPenandaPengiriman($pengajuan->id_pengajuan)
         );
     }
 
@@ -42,7 +43,8 @@ class DokumenController extends Controller
      */
     private function ambilPengajuanPeserta($peserta): ?Pengajuan
     {
-        return Pengajuan::where('id_peserta', $peserta->id_peserta)
+        return Pengajuan::withoutGlobalScope('submitted')
+            ->where('id_peserta', $peserta->id_peserta)
             ->where('tujuan_magang', 'UPT TIKP')
             ->latest('id_pengajuan')
             ->first();
@@ -57,16 +59,9 @@ class DokumenController extends Controller
 
         $pengajuan = $this->ambilPengajuanPeserta($peserta);
 
-        if (!$pengajuan) {
-            return redirect()
-                ->route('peserta.pengajuan.create')
-                ->with('error', 'Silakan mengisi pengajuan magang terlebih dahulu.');
-        }
-
-        $dokumenTersimpan = Dokumen::where(
-            'id_pengajuan',
-            $pengajuan->id_pengajuan
-        )->get();
+        $dokumenTersimpan = $pengajuan
+            ? Dokumen::where('id_pengajuan', $pengajuan->id_pengajuan)->get()
+            : collect();
 
         // Ambil dokumen terbaru untuk setiap jenis dokumen.
         $dokumenTerbaru = $dokumenTersimpan
@@ -132,18 +127,20 @@ class DokumenController extends Controller
         });
 
         $jumlahTerunggah = $dokumen
-            ->filter(fn ($item) => !empty($item['id_dokumen']))
+            ->filter(fn ($item) => ! empty($item['id_dokumen']))
             ->count();
 
-        $sudahDikirim = $this->pengajuanSudahDikirim(
-            $pengajuan->id_pengajuan
-        );
+        $sudahDikirim = $pengajuan
+            ? $this->pengajuanSudahDikirim($pengajuan)
+            : false;
 
         // Mengambil jadwal wawancara terbaru milik pengajuan.
-        $jadwalWawancara = $pengajuan->jadwalWawancara()
-            ->orderByDesc('tanggal')
-            ->orderByDesc('waktu')
-            ->first();
+        $jadwalWawancara = $pengajuan
+            ? $pengajuan->jadwalWawancara()
+                ->orderByDesc('tanggal')
+                ->orderByDesc('waktu')
+                ->first()
+            : null;
 
         return view('peserta.dokumen', compact(
             'peserta',
@@ -164,14 +161,14 @@ class DokumenController extends Controller
 
         $pengajuan = $this->ambilPengajuanPeserta($peserta);
 
-        if (!$pengajuan) {
+        if (! $pengajuan) {
             return redirect()
                 ->route('peserta.pengajuan.create')
                 ->with('error', 'Pengajuan magang belum tersedia.');
         }
 
         // Dokumen tidak boleh diganti setelah pengajuan dikirim.
-        if ($this->pengajuanSudahDikirim($pengajuan->id_pengajuan)) {
+        if ($this->pengajuanSudahDikirim($pengajuan)) {
             return redirect()
                 ->route('peserta.dokumen.index')
                 ->with(
@@ -179,6 +176,8 @@ class DokumenController extends Controller
                     'Pengajuan sudah dikirim. Dokumen tidak dapat diganti lagi.'
                 );
         }
+
+        $maxFileSizeMb = $request->input('jenis_dokumen') === 'Proposal' ? 5 : 2;
 
         $validated = $request->validate([
             'jenis_dokumen' => [
@@ -190,23 +189,19 @@ class DokumenController extends Controller
                 'required',
                 'file',
                 'mimes:pdf',
-                'max:' . (
-                    $request->input('jenis_dokumen') === 'Proposal'
-                        ? 5120
-                        : 2048
-                ),
+                'max:'.($maxFileSizeMb * 1024),
             ],
         ], [
             'jenis_dokumen.required' => 'Jenis dokumen harus dipilih.',
             'jenis_dokumen.in' => 'Jenis dokumen tidak valid.',
             'file.required' => 'Silakan pilih berkas PDF.',
             'file.mimes' => 'Berkas harus berformat PDF.',
-            'file.max' => 'Ukuran berkas melebihi batas maksimal.',
+            'file.max' => "Ukuran file melebihi batas maksimal {$maxFileSizeMb} MB. Silakan pilih file dengan ukuran lebih kecil.",
         ]);
 
         $berkas = $request->file('file');
 
-        if (!$berkas || !$berkas->isValid()) {
+        if (! $berkas || ! $berkas->isValid()) {
             return redirect()
                 ->route('peserta.dokumen.index')
                 ->with(
@@ -217,15 +212,15 @@ class DokumenController extends Controller
 
         try {
             $pathBaru = $berkas->store(
-                'dokumen-magang/' . $pengajuan->id_pengajuan,
+                'dokumen-magang/'.$pengajuan->id_pengajuan,
                 'private'
             );
             $namaBerkas = basename($berkas->getClientOriginalName());
             if (strtolower(pathinfo($namaBerkas, PATHINFO_EXTENSION)) !== 'pdf') {
-                $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME) . '.pdf';
+                $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME).'.pdf';
             }
 
-            if (!$pathBaru) {
+            if (! $pathBaru) {
                 throw new \RuntimeException('Private storage gagal menyimpan berkas.');
             }
 
@@ -279,6 +274,27 @@ class DokumenController extends Controller
     }
 
     /**
+     * Menyimpan draft peserta tanpa mengirimnya ke proses administrasi.
+     */
+    public function simpanDraft()
+    {
+        $peserta = auth('peserta')->user();
+        $pengajuan = $this->ambilPengajuanPeserta($peserta);
+
+        if (! $pengajuan || $pengajuan->status_pengajuan !== Pengajuan::STATUS_DRAFT) {
+            return redirect()
+                ->route('peserta.dashboard')
+                ->with('error', 'Draft pengajuan tidak tersedia.');
+        }
+
+        $pengajuan->update(['tanggal_pengajuan' => now()]);
+
+        return redirect()
+            ->route('peserta.dashboard')
+            ->with('success', 'Draft pengajuan berhasil disimpan dan dapat dilanjutkan kapan saja.');
+    }
+
+    /**
      * Mengirim pengajuan setelah seluruh dokumen wajib lengkap.
      */
     public function kirim()
@@ -287,13 +303,13 @@ class DokumenController extends Controller
 
         $pengajuan = $this->ambilPengajuanPeserta($peserta);
 
-        if (!$pengajuan) {
+        if (! $pengajuan) {
             return redirect()
                 ->route('peserta.pengajuan.create')
                 ->with('error', 'Pengajuan magang belum tersedia.');
         }
 
-        if ($this->pengajuanSudahDikirim($pengajuan->id_pengajuan)) {
+        if ($this->pengajuanSudahDikirim($pengajuan)) {
             return redirect()
                 ->route('peserta.dokumen.index')
                 ->with('error', 'Pengajuan ini sudah pernah dikirim.');
@@ -315,8 +331,8 @@ class DokumenController extends Controller
             $file = $dokumenTerbaru->get($jenis);
 
             if (
-                !$file ||
-                !Storage::disk('private')->exists($file->file_path)
+                ! $file ||
+                ! Storage::disk('private')->exists($file->file_path)
             ) {
                 return redirect()
                     ->route('peserta.dokumen.index')
@@ -327,15 +343,17 @@ class DokumenController extends Controller
             }
         }
 
-        // Buat penanda pengiriman pada private storage.
-        $pathPenanda = $this->pathPenandaPengiriman(
-            $pengajuan->id_pengajuan
-        );
+        $pathPenanda = $this->pathPenandaPengiriman($pengajuan->id_pengajuan);
+        if (! Storage::disk('private')->put($pathPenanda, now()->toDateTimeString())) {
+            return redirect()
+                ->route('peserta.dokumen.index')
+                ->with('error', 'Pengajuan gagal dikirim. Draft Anda tetap tersimpan; silakan coba kembali.');
+        }
 
-        Storage::disk('private')->put(
-            $pathPenanda,
-            now()->toDateTimeString()
-        );
+        $pengajuan->update([
+            'status_pengajuan' => 'Diajukan',
+            'tanggal_pengajuan' => now(),
+        ]);
 
         return redirect()
             ->route('peserta.dashboard')
@@ -354,7 +372,8 @@ class DokumenController extends Controller
 
         $dokumen = Dokumen::where('id_dokumen', $id)
             ->whereHas('pengajuan', function ($query) use ($peserta) {
-                $query->where('id_peserta', $peserta->id_peserta);
+                $query->withoutGlobalScope('submitted')
+                    ->where('id_peserta', $peserta->id_peserta);
             })
             ->firstOrFail();
 

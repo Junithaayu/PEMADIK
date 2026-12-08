@@ -165,4 +165,67 @@ class ProfilePhotoDisplayTest extends TestCase
 
         $this->assertStringContainsString($fotoUrl, $dashboard);
     }
+
+    public function test_replacing_a_profile_photo_removes_the_old_file_after_saving_the_new_one(): void
+    {
+        Storage::fake('public');
+        $oldPath = 'foto-profil-peserta/peserta-9-lama.png';
+        Storage::disk('public')->put($oldPath, 'old photo');
+
+        DB::table('peserta_magang')->insert([
+            'id_peserta' => 9,
+            'nama' => 'Nia Peserta',
+            'foto_profil' => $oldPath,
+        ]);
+        $peserta = PesertaMagang::findOrFail(9);
+
+        $this->actingAs($peserta, 'peserta')
+            ->post(route('peserta.profil.foto'), [
+                'foto_profil' => UploadedFile::fake()->image('foto-baru.png'),
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Foto profil berhasil diperbarui.');
+
+        $peserta->refresh();
+
+        $this->assertNotSame($oldPath, $peserta->foto_profil);
+        Storage::disk('public')->assertExists($peserta->foto_profil);
+        Storage::disk('public')->assertMissing($oldPath);
+    }
+
+    public function test_failed_profile_photo_database_update_preserves_the_old_photo(): void
+    {
+        Storage::fake('public');
+        $oldPath = 'foto-profil-peserta/peserta-10-lama.png';
+        Storage::disk('public')->put($oldPath, 'old photo');
+
+        DB::table('peserta_magang')->insert([
+            'id_peserta' => 10,
+            'nama' => 'Nia Peserta',
+            'foto_profil' => $oldPath,
+        ]);
+        $peserta = PesertaMagang::findOrFail(10);
+
+        PesertaMagang::saving(function (PesertaMagang $model) use ($oldPath): ?bool {
+            if ($model->id_peserta === 10 && $model->foto_profil !== $oldPath) {
+                return false;
+            }
+
+            return null;
+        });
+
+        $this->actingAs($peserta, 'peserta')
+            ->post(route('peserta.profil.foto'), [
+                'foto_profil' => UploadedFile::fake()->image('foto-gagal.png'),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('foto_profil');
+
+        $this->assertSame(
+            $oldPath,
+            DB::table('peserta_magang')->where('id_peserta', 10)->value('foto_profil')
+        );
+        Storage::disk('public')->assertExists($oldPath);
+        $this->assertSame([$oldPath], Storage::disk('public')->allFiles('foto-profil-peserta'));
+    }
 }

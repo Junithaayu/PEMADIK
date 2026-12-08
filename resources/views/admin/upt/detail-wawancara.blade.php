@@ -549,9 +549,9 @@
             flex: 0 0 auto;
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid #fecaca;
-            background: #fef2f2;
-            color: var(--red);
+            border: 1px solid #bfdbfe;
+            background: #eff6ff;
+            color: var(--blue2);
             font-size: 8px;
             font-weight: 800;
             letter-spacing: 0.4px;
@@ -843,8 +843,20 @@
                 <div class="stack">
                     <section class="panel">
                         <h2>Informasi Peserta</h2>
+                        @php
+                            $fotoUrl = $pengajuan->peserta?->foto_profil_url;
+                        @endphp
                         <div class="person">
-                            <div class="person-avatar">{{ $inisial ?: 'P' }}</div>
+                            <div class="person-avatar">
+                                @if ($fotoUrl)
+                                    <img src="{{ $fotoUrl }}" alt=""
+                                         style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                @endif
+                                <span style="width:100%;height:100%;align-items:center;justify-content:center;{{ $fotoUrl ? 'display:none;' : 'display:flex;' }}">
+                                    {{ $inisial ?: 'P' }}
+                                </span>
+                            </div>
                             <div>
                                 <div class="person-name">{{ $nama }}</div>
                                 <div class="person-sub">{{ $pengajuan->peserta->nama_instansi ?? '-' }}</div>
@@ -895,7 +907,24 @@
                                         <div class="doc-name">{{ $dokumen->jenis_dokumen }}</div>
                                         <div class="doc-date">Diunggah: {{ $dokumen->tanggal_unggah ? \Illuminate\Support\Carbon::parse($dokumen->tanggal_unggah)->locale('id')->translatedFormat('d M Y') : '-' }}</div>
                                     </div>
-                                    <span class="doc-type">DOKUMEN</span>
+                                    @php
+                                        $fileDokumenTersedia = $dokumen->file_path
+                                            && \Illuminate\Support\Facades\Storage::disk('private')->exists($dokumen->file_path);
+                                    @endphp
+                                    @if ($fileDokumenTersedia)
+                                        <a
+                                            class="doc-type"
+                                            href="{{ route('admin-upt.riwayat.dokumen', [
+                                                'id' => $pengajuan->id_pengajuan,
+                                                'jenis' => 'dokumen',
+                                                'dokumen' => $dokumen->id_dokumen,
+                                            ]) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >Buka Dokumen</a>
+                                    @else
+                                        <span class="doc-type" aria-disabled="true">Belum tersedia</span>
+                                    @endif
                                 </div>
                             @empty
                                 <div class="muted-empty">Belum ada dokumen pada pengajuan ini.</div>

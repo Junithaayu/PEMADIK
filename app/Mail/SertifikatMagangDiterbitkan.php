@@ -16,7 +16,7 @@ class SertifikatMagangDiterbitkan extends Mailable
         public string $namaPeserta,
         public string $nomorSertifikat,
         public string $tanggalTerbit,
-        public string $urlSertifikat,
+        public string $urlSuratPenerimaan,
     ) {}
 
     public function envelope(): Envelope
@@ -34,7 +34,7 @@ class SertifikatMagangDiterbitkan extends Mailable
                 'namaPeserta' => $this->namaPeserta,
                 'nomorSertifikat' => $this->nomorSertifikat,
                 'tanggalTerbit' => $this->tanggalTerbit,
-                'urlSertifikat' => $this->urlSertifikat,
+                'urlSuratPenerimaan' => $this->urlSuratPenerimaan,
             ],
         );
     }
